@@ -2,9 +2,17 @@
 
 AI Study Assistant is a bilingual, local-first learning web application. It combines an AI tutor, quizzes, study plans, and document-grounded answers with a persistent learning journal and an interactive knowledge map. Generation and embeddings run locally through Ollama.
 
+[打开网页版 · Try the web edition](https://yushuaiyuan618-web.github.io/personal-portfolio/study/) · [个人作品集 · Portfolio](https://yushuaiyuan618-web.github.io/personal-portfolio/) · [Run the full app locally](#quick-start)
+
+网页版支持专注计时和复习卡片，数据仅保存在当前浏览器。AI 对话、资料问答、测验和点评需要启动本机完整版，两版卡片分开保存。
+
 ![Study Home showing a binary search plan and five cards due for review](docs/study-home.png)
 
 ## What's new · December 12, 2026
+
+**自定义专注时长**　在电脑左下角选择「设时长」，手机版或收起侧栏时点顶部计时图标。选择 15、25、45、60 分钟，或自行输入分钟和秒数。可以只保存时长，也可以立即开始。刷新同一标签页可恢复计时，重置会回到所选时长。
+
+**Custom focus sessions.** Choose **Set time** in the sidebar or tap the timer in the compact header. Enter minutes and seconds, with a minimum of one second. Saving a different duration resets the session. The browser remembers the preferred duration and restores running or paused sessions in the same tab when storage is available.
 
 **自主学习更新**　在首页输入一次主题，就能带到讲解、测验、计划或资料问答。测验支持刷新续答、定位漏题和只练错题。复习时可以先用自己的话作答，再看 AI 点评和参考答案。计划按天折叠，自动展开第一个未完成的学习日。
 
@@ -127,10 +135,12 @@ frontend/
 ├── style.css             # Responsive product layout
 ├── script.js             # Bilingual UI, API calls, state, and safe rendering
 ├── journal.js            # Journal controls and PDF export
-├── study.js, study.css   # Study Home, focus timer and shared actions
+├── study.js, study.css   # Study Home and shared actions
+├── focus.js              # Custom focus duration and countdown recovery
 ├── review.js, plan.js    # Recall practice and task checklists
 ├── practice.js           # Quiz navigation and in-tab recovery
 └── knowledge-map.js      # Mind map and knowledge graph interactions
+web/                      # Browser-only card storage and static page export
 docs/                     # Architecture, testing, deployment, and portfolio notes
 examples/                 # Non-sensitive sample material for RAG testing
 tests/                    # Python and JavaScript feature checks
@@ -253,13 +263,13 @@ See [Open-Source Acknowledgements](docs/OPEN_SOURCE.md) for licenses and links.
 ## Current Limitations
 
 - Ollama and both models must be installed locally; speed depends on the user's hardware.
-- Refreshing clears chat context, recall drafts and the timer. The same tab can resume a quiz and document selections when browser storage is available. FastAPI keeps up to 50 recent quiz sessions and 10 temporary documents in memory. Restarting it clears both. Cards, the current plan, journal and extracted knowledge stay in `data/learning_journal.sqlite3`.
+- Refreshing clears chat context and recall drafts. The same tab can resume a timer, quiz and document selections when browser storage is available. FastAPI keeps up to 50 recent quiz sessions and 10 temporary documents in memory. Restarting it clears both. Cards, the current plan, journal and extracted knowledge stay in `data/learning_journal.sqlite3`.
 - PDF support extracts embedded text only; scanned/image-only PDFs require OCR, which is not included.
 - Uploads are limited to PDF, UTF-8 TXT, and Markdown, with at most 10 temporary documents of 10 MB each.
 - Retrieval uses an exact in-memory search and has not been benchmarked for production-scale corpora.
 - Knowledge extraction depends on the local model and can miss concepts or relationships. The map shows one topic at a time, up to 500 concepts and 2,000 relationships within that topic.
 - Generated learning content can still be incorrect and should be reviewed for high-stakes study.
-- There is currently no hosted public demo; the architecture is best represented through local testing.
+- The hosted web edition supports focus sessions and plain-text review cards. Web cards stay in the visitor’s browser and are lost when site data is cleared. AI features require the local edition.
 
 ## Future Work
 

@@ -4,6 +4,13 @@ const studyLabels = {
     review: ["Review Cards", "复习卡片"], localData: ["Stored on this device", "数据保存在本机"],
     toggleSidebar: ["Toggle sidebar", "展开或收起侧栏"], focus: ["Focus timer", "专注计时"],
     startTimer: ["Start timer", "开始专注"], pauseTimer: ["Pause timer", "暂停计时"],
+    editTimer: ["Set time", "设时长"], closeTimer: ["Close timer", "关闭计时设置"],
+    minutes: ["Minutes", "分钟"], seconds: ["Seconds", "秒"], preset: ["{n} min", "{n} 分"],
+    saveTimer: ["Save", "保存时长"], restartTimer: ["Restart", "重新开始"], resumeTimer: ["Resume", "继续专注"],
+    timerRunning: ["Focusing", "专注中"], timerPaused: ["Paused", "已暂停"],
+    timerHint: ["Your preferred duration is saved in this browser.", "下次专注会沿用这个时长。"],
+    timerChange: ["Changing duration resets this session.", "更改时长会重置本轮计时。"],
+    timerInvalid: ["Enter a duration of at least one second. Seconds must be 0–59.", "时长至少为 1 秒，秒数请填写 0–59 的整数。"],
     resetTimer: ["Reset timer", "重置计时"], timerDone: ["Session complete. Take a break!", "专注结束，休息一下吧！"],
     homeTitle: ["What shall we learn today?", "今天想学点什么？"],
     homeSubtitle: ["Enter a topic, then ask or choose a tool below.", "输入学习主题，直接提问或选择下方工具。"],
@@ -263,40 +270,6 @@ function updateStudyLanguage() {
 
 function updateQuickTitle() {
     document.querySelector(".dash-title").textContent = studyText(byId("homeInput").value.trim() ? "withTopic" : "quick");
-}
-
-function setupTimer() {
-    let remaining = 1500;
-    let interval;
-    let end = 0;
-    const play = byId("playTimer");
-    function tick() {
-        if (end) {
-            remaining = Math.max(0, Math.ceil((end - Date.now()) / 1000));
-            if (!remaining) {
-                end = 0;
-                clearInterval(interval);
-                notifyStudy("timerDone");
-            }
-        }
-        byId("timer").textContent = [Math.floor(remaining / 60), remaining % 60]
-            .map(n => String(n).padStart(2, "0")).join(":");
-        play.querySelector("path").setAttribute("d", end ? "M5 4h5v16H5zM14 4h5v16h-5z" : "M6 3v18l15-9z");
-        play.dataset.i18nAriaLabel = end ? "pauseTimer" : "startTimer";
-        play.setAttribute("aria-label", studyText(play.dataset.i18nAriaLabel));
-    }
-    play.onclick = () => {
-        clearInterval(interval);
-        end = end ? 0 : Date.now() + (remaining || 1500) * 1000;
-        if (end) interval = setInterval(tick, 1000);
-        tick();
-    };
-    byId("resetTimer").onclick = () => {
-        clearInterval(interval);
-        remaining = 1500;
-        end = 0;
-        tick();
-    };
 }
 
 function initializeStudy() {

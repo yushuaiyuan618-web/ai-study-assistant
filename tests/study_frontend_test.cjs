@@ -33,7 +33,7 @@ const document = {
 const context = vm.createContext({ document });
 const run = code => vm.runInContext(code, context, {timeout: 1500});
 const source = fs.readFileSync("frontend/script.js", "utf8");
-for (const file of ["study", "review", "plan", "practice"]) run(fs.readFileSync("frontend/" + file + ".js", "utf8"));
+for (const file of ["study", "focus", "review", "plan", "practice"]) run(fs.readFileSync("frontend/" + file + ".js", "utf8"));
 run("let currentLanguage = 'en'; const translations = {en: {}, zh: {}};");
 run(source.slice(source.indexOf("for (const [key, [en, zh]]"), source.lastIndexOf("applyLanguage(currentLanguage);")));
 run(source.slice(source.indexOf("function appendMath"), source.indexOf("function rememberSuccessfulTurn")));
@@ -46,6 +46,14 @@ assert.equal(views.length, 9);
 for (const view of views) assert.ok(html.includes('<option value="' + view + '"'));
 for (const pair of Object.values(run("studyLabels"))) assert.ok(pair.length === 2 && pair.every(Boolean));
 console.log("PASS unique IDs, matching desktop/mobile navigation and bilingual labels");
+
+assert.equal(run("formatFocus(focusDuration(93, 12))"), "01:33:12");
+assert.equal(run("formatFocus(focusDuration(0, 1))"), "00:01");
+assert.equal(run("formatFocus(focusDuration(25, 0))"), "25:00");
+for (const input of ["0,0", "-1,0", "0,60", "0,0.3", "NaN,1", "1.5,2", "1e90,4"]) {
+    assert.equal(run("focusDuration(" + input + ")"), 0);
+}
+console.log("PASS focus duration validation and clock formatting");
 
 run("renderMarkdown(byId('test'), 'Strong **text**\\n```c++\\n- ')");
 assert.ok(elements.get("test").children.length);

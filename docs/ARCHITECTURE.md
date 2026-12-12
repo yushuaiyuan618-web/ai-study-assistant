@@ -56,6 +56,10 @@ flowchart TB
 
 ## Frontend
 
+The public [web edition](https://yushuaiyuan618-web.github.io/personal-portfolio/study/) shares the focus timer and review UI with the local app. Its plain-text card store uses browser storage, with a temporary fallback when blocked. The page only opens the visitor's loopback URL through an explicit link to an already running local app.
+
+Run `python web/export.py` to generate the static page in `tmp/study/`. The exporter uses an explicit list of UI assets and two markup fragments. To refresh the portfolio deployment, copy the generated files to `study/` in the personal portfolio repository. Keep local settings, databases and uploaded materials outside the public tree.
+
 `frontend/index.html` contains nine views. `frontend/script.js` handles navigation, language and safe rendering. `study.js` connects the dashboard and shared actions to `review.js` and `plan.js`. `journal.js` manages learning records and PDF export. `knowledge-map.js` uses locally bundled Cytoscape.js. The active view scrolls independently of the header.
 
 Important state boundaries:
@@ -206,7 +210,9 @@ The Knowledge Map reads stored topics and relationships through the knowledge AP
 | Explain result | Browser memory/DOM | Until page refresh |
 | Quiz answer keys | FastAPI process dictionary | Until submission, discard, eviction or restart |
 | Active plan, checklist, review cards and due times | Local SQLite | Across restarts |
-| Recall draft, optional feedback and focus timer | Browser memory | Temporary, cleared on reload |
+| Recall draft and optional feedback | Browser memory | Temporary, cleared on reload |
+| Preferred focus duration | Browser `localStorage` | Until cleared or changed |
+| Countdown deadline or paused seconds | Browser `sessionStorage` | Same tab until completion or reset |
 | Parsed documents | FastAPI process dictionary | Until deletion or restart |
 | Chunks and embeddings | FastAPI process dictionary | Until deletion or restart |
 | Journal entries and auto-recording preference | Local SQLite | Across restarts |

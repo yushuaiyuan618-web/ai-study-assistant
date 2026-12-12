@@ -1,7 +1,13 @@
 # AI Study Assistant - Project Status
 
 ## Current Stage
-Step 18 targeted review and learning journal search complete and verified
+Step 19 custom focus sessions and public portfolio integration complete and verified
+
+## December 12, 2026 focus timer and portfolio
+
+- Added preset and custom minutes/seconds, pause, resume, reset to preferred duration, refresh recovery and mobile or collapsed-sidebar access. The default remains 25 minutes.
+- Published a [browser edition](https://yushuaiyuan618-web.github.io/personal-portfolio/study/) through the portfolio. It shares the timer and review UI with the local project, stores cards in the visitor’s browser, and includes a sample set, local launch link and setup guide. AI inference and the learner’s database stay local.
+- Verified 63 Python tests and four JavaScript suites. Edge covered a 93-minute countdown with seconds, a two-second completion, reset, paused and running refresh, storage restrictions and English/Chinese mobile navigation. The live GitHub Pages check followed the portfolio link, practiced cards, created a card, reloaded, used the timer and returned to the portfolio.
 
 ## December 12, 2026 targeted practice update
 
@@ -294,7 +300,7 @@ Step 18 targeted review and learning journal search complete and verified
 - Knowledge extraction bounds each model input to 800 question characters, 2,200 answer characters and 12 existing topics; nodes have one primary topic, and incompatible embedding configurations fail safely pending a future reindexing tool.
 - The journal PDF download was checked with a sample document answer. The wider manual walkthrough remains in `docs/TESTER_GUIDE.md`.
 - AI feedback may be wrong and uses bounded card excerpts. Ratings are chosen by the learner. Recall drafts and feedback are temporary.
-- There is no public hosted demo; reviewers currently need local Ollama and both documented models.
+- The public browser edition and local SQLite edition keep separate decks. Full AI features need local Ollama and the documented models.
 - A project-level license has not yet been selected; original code is not automatically available for reuse until the repository owner adds one.
 - Local quiz generation took roughly 10–20 seconds in warm-model tests and may be slower after a cold start.
 - Local 30-day Study Plan generation took roughly 60 seconds in the latest warm-model test and may be slower after a cold start.

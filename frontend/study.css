@@ -34,6 +34,31 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 }
 #playTimer { background: var(--accent); color: white; border-radius: 50%; }
 #playTimer svg { width: 15px; fill: currentColor; }
+#editTimer { margin-left: auto; color: var(--accent); width: auto; height: 24px; font-size: 12px; padding-inline: 4px; }
+#editTimer:hover, #closeTimer:hover { background: var(--tint); }
+#timer.long-time { font-size: 20px; overflow-wrap: anywhere; line-height: 1.2; }
+.focus-box button { flex-shrink: 0; }
+#compactTimer { display: none; }
+.collapsed #compactTimer { display: inline-flex; }
+#compactTimer, #closeTimer { align-items: center; justify-content: center; border: 0; border-radius: 10px; padding: 7px; color: var(--accent); background: var(--tint); }
+#compactTimer span:not(:empty) { margin-left: 5px; font: 600 13px/1.2 "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+#focusDialog { width: min(400px, 93vw); border: 0; border-radius: 22px; color: var(--text); padding: 22px; box-shadow: 0 24px 90px #16174238; }
+#focusDialog::backdrop { background: #15163266; }
+#focusForm header, #focusForm footer, .focus-live div { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
+#focusTitle { margin: 0; font-size: 19px; }
+#closeTimer { font-size: 22px; line-height: 1; width: 34px; background: transparent; color: var(--text-muted); }
+.focus-live { display: grid; justify-items: center; gap: 6px; background: linear-gradient(125deg,#f4f3ff,#eeefff); border-radius: 16px; margin: 16px 0; padding: 18px 10px; color: #493caf; }
+#focusClock { font-size: clamp(32px,8vw,44px); font-variant-numeric: tabular-nums; letter-spacing: -.035em; line-height: 1.15; max-width: 100%; overflow-wrap: anywhere; }
+#focusStatus { font-size: 13px; }
+#focusStatus:empty { display: none; }
+.focus-presets, .focus-inputs { display: grid; gap: 8px; grid-template-columns: repeat(4,minmax(0,1fr)); }
+.focus-presets button { background: white; color: var(--text); padding: 10px 0; border: 1px solid var(--border); border-radius: 10px; font-size: 13px; }
+.focus-presets button:is(:hover,[aria-pressed=true]) { color: var(--accent); border-color: var(--accent); background: var(--tint); }
+.focus-inputs { margin-top: 16px; grid-template-columns: repeat(2,minmax(0,1fr)); font-size: 13px; color: var(--text-muted); }
+.focus-inputs input { display: block; width: 100%; font-size: 18px; margin-top: 6px; border: 1px solid #dcdde8; color: var(--text); border-radius: 10px; padding: 10px; }
+#focusHint { font-size: 13px; }
+#focusForm footer button { flex: 1; }
+#focusForm footer:has(button:not([hidden])) { margin-top: 18px; }
 #toggleSidebar:hover, #resetTimer:hover { background: #e8e8fa; }
 .sidebar-footer { margin: 16px 0 0; justify-content: center; border: 0; padding-top: 2px; }
 .sidebar-footer svg { color: #3e9f84; width: 16px; }
@@ -234,6 +259,10 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
     #homeForm { width: 60%; }
 }
 @media (max-width: 720px) {
+    #compactTimer { display: inline-flex; }
+    #compactTimer:has(span:not(:empty)) svg { display: none; }
+    #compactTimer span:not(:empty) { margin: 0; }
+    .header-actions:has(#newChat:not([hidden])) { flex-wrap: wrap; }
     .main-header { padding: 12px 16px; min-height: 58px; }
     .header-copy, .today { display: none; }
     .header-actions { width: 100%; justify-content: space-between; gap: 8px; }

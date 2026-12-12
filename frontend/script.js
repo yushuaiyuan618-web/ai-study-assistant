@@ -456,6 +456,7 @@ function applyLanguage(language) {
     updateJournalLocalizedText();
     updateKnowledgeMapLanguage();
     updateStudyLanguage();
+    refreshFocusTimer();
     document.querySelectorAll("[data-missed]").forEach(button => {
         button.textContent = studyText("missed", button.dataset.missed);
     });

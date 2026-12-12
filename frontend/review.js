@@ -1,4 +1,5 @@
 let reviewCards = [];
+let cardRequest = studyApi;
 let reviewVersion = 0;
 let activeCard = null;
 let editingCard = null;
@@ -31,7 +32,13 @@ function startRound(label, cards) {
     activeCard = null;
     delete byId("practice").dataset.card;
     renderReview();
+    showActivePractice();
+}
+
+function showActivePractice() {
+    if (byId("reviewView").hidden) return;
     byId("reviewView").scrollTop = 0;
+    byId("practice").scrollIntoView({block: "nearest"});
 }
 
 function renderReviewSummary() {
@@ -56,7 +63,7 @@ function renderReviewSummary() {
 async function loadCards() {
     const version = ++reviewVersion;
     try {
-        const cards = await studyApi("cards");
+        const cards = await cardRequest("cards");
         if (version !== reviewVersion) return;
         reviewCards = cards;
         const revisions = new Map(cards.map(card => [card.id, card.revision]));
@@ -109,8 +116,7 @@ function renderReview() {
     } else if (reviewCards.length) {
         practice.replaceChildren(studyElement("h3", "", studyText("allDone")), studyElement("p", "muted", next));
     } else {
-        practice.replaceChildren(studyElement("p", "", studyText("emptyDeck")),
-            studyButton("createCard", () => openCardEditor(), "primary"));
+        practice.replaceChildren(studyElement("p", "", studyText("emptyDeck")));
     }
     renderDeck();
 }
@@ -141,7 +147,7 @@ function renderDeck() {
             studyButton("deleteCard", async () => {
                 if (!confirm(studyText("deletePrompt"))) return;
                 try {
-                    await studyApi("cards/" + card.id + "?revision=" + card.revision, "DELETE");
+                    await cardRequest("cards/" + card.id + "?revision=" + card.revision, "DELETE");
                     await loadCards();
                 } catch (error) { notifyStudy(studyError(error)); }
             }, "text-link danger")
@@ -264,7 +270,8 @@ function renderPractice(card, count) {
     reveal.hidden = Boolean(shown);
     reference.hidden = !shown;
     const actions = studyElement("div", "study-actions");
-    actions.append(reveal, check);
+    actions.append(reveal);
+    if (cardRequest === studyApi) actions.append(check);
     practice.replaceChildren(heading, question, recall, actions, coach, reference);
 }
 
@@ -273,7 +280,7 @@ async function rateCard(card, grade) {
     ratingPending = true;
     renderReview();
     try {
-        const result = await studyApi("cards/" + card.id + "/rate", "POST", {grade, revision: card.revision});
+        const result = await cardRequest("cards/" + card.id + "/rate", "POST", {grade, revision: card.revision});
         // Keep a successful rating even if the follow-up refresh fails.
         card.due = result.due;
         card.revision += 1;
@@ -286,7 +293,7 @@ async function rateCard(card, grade) {
         reviewCards.sort((a, b) => a.due - b.due);
         activeCard = null;
         await loadCards();
-        byId("reviewView").scrollTop = 0;
+        showActivePractice();
     } catch (error) {
         notifyStudy(studyError(error));
         if (error.message === "stale") await loadCards();
@@ -319,9 +326,9 @@ async function saveCard(event) {
     button.disabled = true;
     try {
         if (card.id) {
-            await studyApi("cards/" + card.id, "PUT", {question, answer, revision: card.revision});
+            await cardRequest("cards/" + card.id, "PUT", {question, answer, revision: card.revision});
         } else {
-            const result = await studyApi("cards", "POST", [{question, answer, source: card.source}]);
+            const result = await cardRequest("cards", "POST", [{question, answer, source: card.source}]);
             if (!result.added) throw new Error("duplicate");
         }
         byId("cardDialog").close();
@@ -357,7 +364,8 @@ function quizFollowUp(mistakes, retryId) {
     actions.append(save, studyButton("review", () => setActiveView("review"), "text-link"));
 }
 
-function setupReview() {
+function setupReview(request = studyApi) {
+    cardRequest = request;
     byId("refreshReview").onclick = loadCards;
     byId("createCard").onclick = () => openCardEditor();
     byId("cancelCard").onclick = () => byId("cardDialog").close();
