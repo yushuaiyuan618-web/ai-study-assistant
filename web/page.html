@@ -1,52 +1,29 @@
-<!doctype html>
-<html lang="zh-CN">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="AI 学习助手网页版。自定义学习时长，制作复习卡片，优先练习容易忘记的问题。">
-    <title>AI 学习助手 · 网页版</title>
-    <link rel="icon" href="logo.svg">
-    <link rel="stylesheet" href="style.css">
-    <link rel="stylesheet" href="study.css">
-    <link rel="stylesheet" href="browser.css">
-</head>
-<body>
-    <header class="site-bar">
-        <div class="site-wrap">
-            <img src="logo.svg" width="32" height="32" alt="">
-            <strong data-i18n="title"></strong>
-            <a href="../" data-i18n="portfolio"></a>
-            <button class="secondary" type="button" id="language" data-i18n="switchLanguage"></button>
-        </div>
+<div class="web-bar">
+    <a href="../" data-i18n="portfolio"></a>
+    <span id="webProgress" role="status"></span>
+    <button type="button" id="stopAI" class="text-link" data-i18n="stopAI" hidden></button>
+    <button type="button" id="engineButton" aria-haspopup="dialog"><i></i><span data-i18n="chooseAI"></span></button>
+</div>
+<p class="muted" role="alert" id="temporary" data-i18n="temporary" hidden></p>
+<dialog id="engineDialog" aria-labelledby="engineTitle">
+    <header class="study-row">
+        <h2 id="engineTitle" data-i18n="chooseAI"></h2>
+        <button type="button" id="closeEngine" data-i18n-aria-label="closeTimer">×</button>
     </header>
-    <main class="site-wrap">
-        <section class="study-intro">
-            <div>
-                <h1 data-i18n="welcome"></h1>
-                <p data-i18n="instructions"></p>
-            </div>
-            <!-- focus -->
-        </section>
-        <div class="study-row browser-tools">
-            <button type="button" id="examples" class="text-link" data-i18n="examples"></button>
-            <a href="#full" data-i18n="getFull"></a>
+    <p class="muted" data-i18n="aiHint"></p>
+    <section>
+        <strong data-i18n="deviceTitle"></strong>
+        <p class="muted" data-i18n="deviceInfo"></p>
+        <button type="button" class="primary" id="useDevice" data-i18n="deviceStart"></button>
+    </section>
+    <section>
+        <strong data-i18n="cloudTitle"></strong>
+        <p class="muted" data-i18n="cloudInfo"></p>
+        <div class="study-row">
+            <button type="button" id="useCloud" class="secondary" data-i18n="cloudStart"></button>
+            <a href="https://docs.puter.com/user-pays-model/" target="_blank" rel="noopener noreferrer" data-i18n="cloudTerms"></a>
         </div>
-        <p class="muted" id="temporary" role="alert" data-i18n="temporary" hidden></p>
-        <p id="studyNotice" role="status" hidden></p>
-        <span id="dueBadge" aria-hidden="true"></span><span id="reviewHint" hidden></span>
-        <!-- review -->
-        <section id="full">
-            <h2 data-i18n="full"></h2>
-            <p class="muted" data-i18n="fullHint"></p>
-            <div class="study-actions">
-                <a class="primary" href="http://127.0.0.1:8000/" target="_blank" rel="noopener noreferrer" data-i18n="openLocal"></a>
-                <a class="secondary" href="https://github.com/yushuaiyuan618-web/ai-study-assistant#quick-start" target="_blank" rel="noopener noreferrer" data-i18n="setup"></a>
-            </div>
-        </section>
-    </main>
-    <script src="study.js"></script>
-    <script src="focus.js"></script>
-    <script src="review.js"></script>
-    <script src="browser.js"></script>
-</body>
-</html>
+    </section>
+    <p role="status" id="engineMessage"></p>
+    <a href="https://github.com/yushuaiyuan618-web/ai-study-assistant#quick-start" target="_blank" rel="noopener noreferrer" data-i18n="fullSetup"></a>
+</dialog>

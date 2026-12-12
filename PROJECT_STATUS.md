@@ -1,7 +1,14 @@
 # AI Study Assistant - Project Status
 
 ## Current Stage
-Step 19 custom focus sessions and public portfolio integration complete and verified
+Step 20 public browser AI edition on GitHub Pages
+
+## December 12, 2026 web AI release
+
+- Reused nine frontend views on the public site with a browser request adapter. Added on-device Qwen3 0.6B and opt-in Puter cloud access. No owner API key, personal data, model weights or connection to a local machine are published.
+- Verified real browser generation for Chinese chat, explanation, cited document answers, recall feedback, five graded questions, reload recovery and a saved 30-day plan. The small model sometimes duplicated questions. Device generation now works one question at a time, filters duplicates and bounds retries.
+- Verified the Puter SDK and sign-in window. Authenticated cloud generation was exercised with controlled responses only. No visitor quota was used for a live signed-in test.
+- Verified 63 Python tests and five JavaScript suites. Edge checked PDF upload, journal PDF download, knowledge map, separate browser contexts, document selection and mobile navigation. See [deployment notes](docs/DEPLOYMENT.md) for browser storage, provider costs and implementation differences.
 
 ## December 12, 2026 focus timer and portfolio
 
@@ -300,7 +307,7 @@ Step 19 custom focus sessions and public portfolio integration complete and veri
 - Knowledge extraction bounds each model input to 800 question characters, 2,200 answer characters and 12 existing topics; nodes have one primary topic, and incompatible embedding configurations fail safely pending a future reindexing tool.
 - The journal PDF download was checked with a sample document answer. The wider manual walkthrough remains in `docs/TESTER_GUIDE.md`.
 - AI feedback may be wrong and uses bounded card excerpts. Ratings are chosen by the learner. Recall drafts and feedback are temporary.
-- The public browser edition and local SQLite edition keep separate decks. Full AI features need local Ollama and the documented models.
+- The public browser edition and local SQLite edition keep separate decks. Browser AI quality, speed and availability depend on the selected model, network and device.
 - A project-level license has not yet been selected; original code is not automatically available for reuse until the repository owner adds one.
 - Local quiz generation took roughly 10–20 seconds in warm-model tests and may be slower after a cold start.
 - Local 30-day Study Plan generation took roughly 60 seconds in the latest warm-model test and may be slower after a cold start.

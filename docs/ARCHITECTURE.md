@@ -56,9 +56,9 @@ flowchart TB
 
 ## Frontend
 
-The public [web edition](https://yushuaiyuan618-web.github.io/personal-portfolio/study/) shares the focus timer and review UI with the local app. Its plain-text card store uses browser storage, with a temporary fallback when blocked. The page only opens the visitor's loopback URL through an explicit link to an already running local app.
+The public [web edition](https://yushuaiyuan618-web.github.io/personal-portfolio/study/) shares all nine views. The exporter points the UI's FastAPI calls at a browser adapter. See [deployment](DEPLOYMENT.md) for provider consent, storage and feature differences.
 
-Run `python web/export.py` to generate the static page in `tmp/study/`. The exporter uses an explicit list of UI assets and two markup fragments. To refresh the portfolio deployment, copy the generated files to `study/` in the personal portfolio repository. Keep local settings, databases and uploaded materials outside the public tree.
+Run `python web/export.py` to generate the site in `tmp/study/`. The exporter uses the frontend HTML, UI modules and vendor assets, plus the web adapter. Deploy those files to `study/` in the personal portfolio repository. Keep local settings, databases, models and uploaded materials outside the public tree.
 
 `frontend/index.html` contains nine views. `frontend/script.js` handles navigation, language and safe rendering. `study.js` connects the dashboard and shared actions to `review.js` and `plan.js`. `journal.js` manages learning records and PDF export. `knowledge-map.js` uses locally bundled Cytoscape.js. The active view scrolls independently of the header.
 

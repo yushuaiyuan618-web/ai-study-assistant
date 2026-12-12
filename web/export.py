@@ -1,30 +1,40 @@
-"""Build the public edition from an explicit set of frontend files only."""
+"""Build the GitHub Pages edition from the same nine views as the local app."""
+from hashlib import sha256
 from pathlib import Path
-from shutil import copyfile
-from textwrap import dedent
+from shutil import copyfile, copytree
 
 
 WEB = Path(__file__).resolve().parent
 FRONTEND = WEB.parent / "frontend"
 OUTPUT = WEB.parent / "tmp" / "study"
+MODULES = ["browser", "inference", "lessons", "materials", "records", "requests"]
 
 
 def build():
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    app = (FRONTEND / "index.html").read_text(encoding="utf-8")
-    page = (WEB / "page.html").read_text(encoding="utf-8")
-    for name, start, stop in [
-        ("focus", '<div class="focus-box">', '<p class="sidebar-footer">'),
-        ("review", '<section id="reviewView"', '<section class="chat-area"'),
-    ]:
-        first = app.rindex("\n", 0, app.index(start)) + 1
-        fragment = app[first:app.index(stop, first)]
-        page = page.replace(f"<!-- {name} -->", dedent(fragment).strip())
-    (OUTPUT / "index.html").write_text(page, encoding="utf-8")
-    for file in ("study.js", "study.css", "style.css", "review.js", "focus.js", "logo.svg", "sky.svg"):
+    page = (FRONTEND / "index.html").read_text(encoding="utf-8")
+    controls = (WEB / "page.html").read_text(encoding="utf-8")
+    scripts = "".join(f'<script src="{name}.js"></script>\n    ' for name in MODULES)
+    page = page.replace("</head>", '    <link rel="stylesheet" href="browser.css">\n</head>')
+    page = page.replace('<p class="journal-capture-warning"', controls + '\n            <p class="journal-capture-warning"')
+    page = page.replace('<script src="script.js">', scripts + '<script src="script.js">')
+    page = page.replace('<div id="practice">', '<button type="button" class="text-link" id="examples" data-i18n="examples"></button><div id="practice">')
+    for file in ("study.css", "style.css", "logo.svg", "sky.svg"):
         copyfile(FRONTEND / file, OUTPUT / file)
-    for file in ("browser.js", "browser.css"):
+    # Route the app's API calls to the browser implementation. Leave native fetch
+    # untouched for model downloads, PDF support and other libraries.
+    for name in ("script", "journal", "practice", "study", "focus", "plan", "review", "knowledge-map"):
+        code = (FRONTEND / f"{name}.js").read_text(encoding="utf-8")
+        (OUTPUT / f"{name}.js").write_text(code.replace("await fetch(", "await webRequest("), encoding="utf-8")
+    for file in ["browser.css", *(name + ".js" for name in MODULES)]:
         copyfile(WEB / file, OUTPUT / file)
+    for folder in [FRONTEND / "vendor", WEB / "vendor"]:
+        copytree(folder, OUTPUT / "vendor", dirs_exist_ok=True)
+    for file in OUTPUT.iterdir():
+        if file.suffix in {".js", ".css"}:
+            version = sha256(file.read_bytes()).hexdigest()[:12]
+            page = page.replace(f'"{file.name}"', f'"{file.name}?v={version}"')
+    (OUTPUT / "index.html").write_text(page, encoding="utf-8")
 
 
 if __name__ == "__main__":

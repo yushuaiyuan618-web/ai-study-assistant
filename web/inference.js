@@ -1,0 +1,156 @@
+// No provider is selected until the visitor chooses one. Never fall back to cloud silently.
+const webAI = (() => {
+    const modelUrl = "https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf";
+    const dialog = byId("engineDialog");
+    const button = byId("engineButton");
+    const cloud = byId("useCloud");
+    const progress = byId("webProgress");
+    let selected = readTabValue("studyWeb.engine") === "device" ? "device" : "";
+    let choose;
+    let engine;
+    let active;
+    let connecting = false;
+
+    function showMode() {
+        const label = button.querySelector("span");
+        label.dataset.i18n = selected ? selected + "Active" : "chooseAI";
+        label.textContent = studyText(label.dataset.i18n);
+        button.classList.toggle("selected", !!selected);
+    }
+
+    function options() {
+        byId("engineMessage").textContent = "";
+        dialog.showModal();
+    }
+
+    function select(mode) {
+        selected = mode;
+        saveTabValue("studyWeb.engine", mode === "device" ? mode : null);
+        showMode();
+        dialog.close();
+    }
+
+    dialog.onclose = () => {
+        choose?.(selected);
+        choose = null;
+    };
+    button.onclick = options;
+    byId("closeEngine").onclick = () => dialog.close();
+    byId("useDevice").onclick = () => select("device");
+    byId("stopAI").onclick = () => active?.abort();
+    cloud.onclick = async () => {
+        if (connecting) return;
+        connecting = cloud.disabled = true;
+        const status = byId("engineMessage");
+        status.textContent = "Puter…";
+        try {
+            if (!window.puter) {
+                await new Promise((resolve, reject) => {
+                    const script = document.createElement("script");
+                    script.src = "https://js.puter.com/v2/";
+                    script.onload = resolve;
+                    script.onerror = reject;
+                    document.head.append(script);
+                });
+                if (!window.puter.auth.isSignedIn()) {
+                    status.textContent = studyText("cloudReady");
+                    return;
+                }
+            }
+            if (!window.puter.auth.isSignedIn()) await window.puter.auth.signIn();
+            if (!window.puter.auth.isSignedIn()) throw new Error("auth");
+            if (dialog.open) select("cloud");
+        } catch {
+            status.textContent = studyText("cloudFailed");
+        } finally {
+            connecting = cloud.disabled = false;
+        }
+    };
+
+    async function loadEngine(signal) {
+        if (engine) return engine;
+        progress.textContent = studyText("aiLoading") + "…";
+        const {Wllama} = await import("./vendor/wllama/index.min.js");
+        const wasm = new URL("vendor/wllama/wllama.wasm", document.baseURI);
+        const instance = new Wllama({default: wasm.href});
+        try {
+            await instance.loadModelFromUrl(modelUrl, {
+                n_threads: 1, n_ctx: 4096, n_gpu_layers: 0, reasoning: false, signal,
+                progressCallback: ({loaded, total}) => {
+                    if (total) progress.textContent = studyText("aiLoading") + " " + Math.floor(loaded / total * 100) + "%";
+                }
+            });
+        } catch (error) {
+            await instance.exit().catch(() => {});
+            throw error;
+        }
+        engine = instance;
+        return engine;
+    }
+
+    async function complete(signal, messages, schema, maxTokens = 650, step = "") {
+        const local = selected === "device" && await loadEngine(signal);
+        signal.throwIfAborted();
+        progress.textContent = studyText("aiWorking") + " " + step;
+        const format = schema && {type: "json_schema", name: "lesson", schema, strict: true};
+        let text;
+        if (local) {
+            const result = await local.createChatCompletion({
+                messages, max_tokens: maxTokens, temperature: 0.45, abortSignal: signal,
+                chat_template_kwargs: {enable_thinking: false},
+                ...(format && {response_format: {type: format.type, json_schema: {name: format.name, schema, strict: true}}})
+            });
+            text = result.choices[0].message.content;
+        } else {
+            if (!window.puter?.auth.isSignedIn()) throw new Error("auth");
+            const pending = window.puter.ai.chat(messages, false, {
+                model: "gpt-4o-mini", max_tokens: maxTokens, ...(format && {outputFormat: format})
+            });
+            // Cancelling discards the result. A provider may still finish a submitted request.
+            const cancelled = new Promise((_, reject) => {
+                signal.addEventListener("abort", () => reject(signal.reason), {once: true});
+            });
+            const result = await Promise.race([pending, cancelled]);
+            text = result.message.content;
+        }
+        signal.throwIfAborted();
+        if (typeof text !== "string" || !text.trim()) throw new Error("aiFormat");
+        if (!schema) return text.trim();
+        try { return JSON.parse(text); } catch { throw new Error("aiFormat"); }
+    }
+
+    async function run(action) {
+        if (active || choose) throw new Error("aiBusy");
+        if (!selected) {
+            options();
+            await new Promise(resolve => { choose = resolve; });
+            if (!selected) throw new Error("aiCancelled");
+        }
+        const request = new AbortController();
+        active = request;
+        button.disabled = true;
+        byId("stopAI").hidden = false;
+        try {
+            return await action(complete.bind(null, request.signal));
+        } catch (error) {
+            if (request.signal.aborted) throw new Error("aiCancelled");
+            if (["aiFormat", "stale", "document_not_found"].includes(error.message)) throw error;
+            if (selected === "cloud") {
+                selected = "";
+                showMode();
+            }
+            throw new Error("engineFailed");
+        } finally {
+            progress.textContent = "";
+            button.disabled = false;
+            byId("stopAI").hidden = true;
+            active = null;
+        }
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+        showMode();
+        for (const key of ["aiBusy", "engineFailed", "aiFormat", "aiCancelled"]) errorTranslationKeyByCode[key] = key;
+    });
+    return {run, get onDevice() { return selected === "device"; }};
+})();

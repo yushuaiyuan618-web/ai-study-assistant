@@ -1,10 +1,37 @@
 # AI Study Assistant - Deployment and Sharing
 
-Last reviewed: 2026-08-30
+## Current web edition · December 12, 2026
 
-## Decision: Tester-Friendly Local Distribution
+The [portfolio](https://yushuaiyuan618-web.github.io/personal-portfolio/) links to [AI Study Assistant](https://yushuaiyuan618-web.github.io/personal-portfolio/study/). GitHub Pages hosts the browser app. Visitors can choose an AI when asking their first question or from the toolbar. There is no shared FastAPI server or public connection to the author’s machine.
 
-The recommended v1 sharing strategy is **Option B: local tester distribution**. No public deployment configuration is included.
+- **Browser** loads the [Qwen3 0.6B Q4_K_M model](https://huggingface.co/unsloth/Qwen3-0.6B-GGUF) with [wllama](https://github.com/ngxson/wllama). The first request downloads about 397 MB. Caching depends on browser storage. A modern desktop browser, WebAssembly support and sufficient memory are recommended. On a slow connection, first use may take several minutes. The model can produce incorrect or incomplete output.
+- **Cloud** loads [Puter.js](https://docs.puter.com/AI/chat/) only after the visitor chooses that option. The visitor signs in to Puter and uses their [own quota or balance](https://docs.puter.com/user-pays-model/). Requests include the current prompt and relevant history, selected text excerpts or the card and attempt. Cancellation can discard a response but cannot guarantee billing stops for submitted cloud requests. There is no automatic fallback from the device to the cloud.
+- **Privacy** depends on the browser profile and origin. Cards, journal and plan use local storage. Quiz and document state use tab storage with a temporary fallback. An answer saved in the journal can contain source excerpts even after removing a file. Clearing site data loses progress. Shared browser profiles do not separate different people. Do not submit private materials on shared devices.
+
+### Differences from running FastAPI and Ollama
+
+| Workflow | Web implementation |
+| --- | --- |
+| Study views | Same nine views, countdown, review UI and bilingual controls |
+| Quiz | Five generated questions. Keys stay in the tab for self-assessment. Unsuitable for secure exams. |
+| Study plan | A seven-unit week or ten three-day learning units for a month |
+| Materials | [PDF.js](https://github.com/mozilla/pdf.js), UTF-8 TXT and Markdown. Ranked text matches use words and Chinese character pairs. Cross-language retrieval can miss relevant passages. |
+| Knowledge map | Groups by learning mode and links questions to emphasized terms and explicit definitions. The desktop edition also extracts typed relationships with Ollama. |
+| PDF export | Browser-rendered image pages preserve Chinese text visually. Use desktop export for searchable text. |
+
+### Publishing
+
+Run `python web/export.py` from this repository. Serve `tmp/study/` at a path ending in a slash and inspect it locally. Publish its generated files under `study/` in the personal portfolio repository. Review the diff for secrets and personal data. Keep the existing parent portfolio link or adjust it if hosting elsewhere.
+
+The two added runtime bundles under `web/vendor/` are from npm packages `@wllama/wllama@4.0.0` (MIT, `esm/index.min.js` and `esm/wasm/wllama.wasm`) and `pdfjs-dist@5.7.284` (Apache-2.0, `build/pdf.min.mjs` and `build/pdf.worker.min.mjs`). Their license notices are included. Model weights are not packaged.
+
+## Historical deployment evaluation · August 30, 2026
+
+The following notes describe the original Python service and the earlier hosting review. The current browser architecture is described above.
+
+### Original decision for FastAPI and Ollama
+
+The original v1 sharing strategy used local tester distribution.
 
 This is a quality decision, not a claim that hosting is technically impossible. The complete application depends on a FastAPI server, an Ollama generation model, an Ollama embedding model, local document processing, and temporary in-memory state. The available no-cost hosting paths either cannot run that architecture or would present a slow, fragile version that is not representative of the project.
 

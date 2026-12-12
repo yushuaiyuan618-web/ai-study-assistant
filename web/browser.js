@@ -1,44 +1,33 @@
-// Public edition. All card operations stay in the visitor's browser.
-let currentLanguage = "zh";
-const translations = {zh: {}, en: {}};
-const browserLabels = {
-    title: ["AI Study Assistant", "AI 学习助手"],
-    portfolio: ["Portfolio", "返回作品集"],
-    switchLanguage: ["中文", "EN"],
-    welcome: ["Time to focus", "开始专注学习"],
-    instructions: ["Set a timer and recall a concept in your own words.", "设定专注时长，用自己的话复述一个知识点。"],
-    examples: ["Try 3 machine learning cards", "试练 3 张机器学习卡片"],
-    getFull: ["Use local AI ↓", "使用 AI 完整版 ↓"],
-    reviewIntro: ["Web edition · Cards are stored only in this browser.", "网页版 · 卡片仅保存在当前浏览器，清除网站数据会删除卡片。"],
-    temporary: ["Storage unavailable. Changes last until you reload.", "浏览器限制了存储，刷新后本次修改将丢失。"],
-    emptyDeck: ["Make a card or try the sample set above.", "写下想记住的问题，也可以先试练上方的示例卡片。"],
-    journalCancel: ["Cancel", "取消"],
-    sample: ["Example", "示例"],
-    full: ["Full edition with local AI", "本机 AI 完整版"],
-    fullHint: ["Start the full app and Ollama on this device for chat, document Q&A, quizzes and AI feedback. Web cards stay separate.", "在这台设备上启动学习助手和 Ollama 后，即可使用 AI 对话、资料问答、测验和点评。网页版卡片与本机版分开保存。"],
-    openLocal: ["Open running app", "打开已启动的本机版"],
-    setup: ["Setup guide", "查看安装步骤"]
-};
-for (const [key, [en, zh]] of Object.entries({...studyLabels, ...browserLabels})) {
-    translations.en[key] = en;
-    translations.zh[key] = zh;
-}
-
-function setLanguage(language) {
-    currentLanguage = language;
-    document.documentElement.lang = language === "zh" ? "zh-CN" : "en";
-    document.title = studyText("title");
-    for (const node of document.querySelectorAll("[data-i18n]")) node.textContent = studyText(node.dataset.i18n);
-    for (const node of document.querySelectorAll("[data-i18n-placeholder]")) node.placeholder = studyText(node.dataset.i18nPlaceholder);
-    for (const node of document.querySelectorAll("[data-i18n-aria-label]")) node.setAttribute("aria-label", studyText(node.dataset.i18nAriaLabel));
-    saveTabValue("studyWebLanguage", language);
-    refreshFocusTimer();
-    renderReview();
-}
-
-function renderMarkdown(container, text) {
-    container.textContent = text;
-}
+// Public edition. Keep the previous web deck and its storage key.
+Object.assign(studyLabels, {
+    portfolio: ["Portfolio", "返回作品集"], sample: ["Sample", "示例"],
+    examples: ["Try three machine learning cards", "试练 3 张机器学习卡片"],
+    temporary: ["Storage blocked. Changes last until reload.", "浏览器限制了存储，刷新后本次修改会丢失。"],
+    chooseAI: ["Choose AI", "选择 AI"], stopAI: ["Cancel", "取消"],
+    aiHint: ["No installation. Check important facts and calculations yourself.", "无需安装软件。AI 可能答错，请核对重要知识和计算。"],
+    deviceTitle: ["On this device · Qwen3 0.6B", "浏览器运行 · Qwen3 0.6B"],
+    deviceInfo: ["No account needed. The first use downloads about 397 MB from Hugging Face. Use Wi-Fi and keep this tab open. Your prompts stay here. Smaller devices may run slowly.", "免登录，问题留在本设备。首次从 Hugging Face 下载约 397 MB 模型，建议使用 Wi-Fi 并保持页面打开。手机可能较慢或内存不足。"],
+    deviceStart: ["Use browser AI", "使用浏览器 AI"], deviceActive: ["Browser AI", "浏览器 AI"],
+    cloudTitle: ["Cloud · Puter", "云端运行 · Puter"],
+    cloudInfo: ["Sign in with Puter. Requests send the question, relevant chat history, card content or document excerpts to Puter and its model provider. Your Puter allowance or balance is used. Avoid sensitive content.", "需登录 Puter。提问、相关聊天上下文、练习卡片或资料片段会发往 Puter 及其模型提供方，消耗你个人账号的额度或余额。请勿提交敏感内容。"],
+    cloudTerms: ["Usage and costs", "额度和费用说明"], cloudStart: ["Connect Puter", "连接 Puter"], cloudActive: ["Puter AI", "云端 AI · Puter"],
+    cloudReady: ["Click again to sign in with Puter.", "请再次点击，打开 Puter 登录窗口。"],
+    cloudFailed: ["Could not connect. Check sign-in and pop-up permissions.", "连接失败，请检查网络、登录状态和弹窗权限。"],
+    fullSetup: ["Desktop setup & source", "桌面版安装与项目源码"],
+    engineFailed: ["AI unavailable. Check the network or switch AI above and retry.", "AI 暂时不可用。请检查网络、设备内存或切换上方的 AI 后重试。"],
+    aiCancelled: ["Cancelled. You can retry when ready.", "已取消，准备好后可重试。"],
+    aiFormat: ["Incomplete result. Please try a narrower topic or switch AI.", "生成结果不完整，请缩小主题范围或切换 AI 后重试。"],
+    aiWorking: ["Generating…", "正在生成…"], aiLoading: ["Loading model", "正在加载模型"],
+    aiBusy: ["Another request is running. Please wait.", "已有生成任务，请等待完成。"],
+    localData: ["Saved in this browser", "数据保存在浏览器"],
+    resumeFailed: ["Quiz recovery failed. Please reload this tab.", "暂时无法恢复测验，请刷新当前标签页重试。"],
+    documentsViewSubtitle: ["Files are processed in this tab. Remove them or close the tab to clear them.", "资料在当前标签页处理，移除或关闭标签页后清除。"],
+    journalLocalHint: ["Answers are stored in this browser. Clear records on shared devices.", "记录保存在本浏览器。共用设备请在离开前清除记录。"],
+    journalRag: ["Document Q&A", "资料问答"], reviewIntro: ["Recall first, then compare. Cards are saved separately in this browser.", "先回忆，再对照答案。复习卡片单独保存在本浏览器。"],
+    mapSubtitle: ["Questions and key ideas from saved answers. Links indicate co-occurrence.", "从已保存的问答提取知识点，连线表示在同一条记录中出现。"],
+    aiGenerationError: ["AI generation failed. Check your AI selection and retry.", "生成失败，请检查 AI 选择后重试。"],
+    connectionError: ["Unable to complete the request. Please retry.", "请求未完成，请重试。"]
+});
 
 const deckKey = "studyWeb.cards.v1";
 let temporaryCards = null;
@@ -124,11 +113,12 @@ byId("examples").onclick = async () => {
         startRound("sample", matches);
     } catch { notifyStudy("error"); }
 };
-byId("language").onclick = () => setLanguage(currentLanguage === "zh" ? "en" : "zh");
+
 window.addEventListener("storage", event => {
     if (event.key === deckKey || event.key === null) loadCards();
+    if (event.key === "studyWeb.entries" || event.key === null) {
+        mapState.loaded = false;
+        loadRecent();
+        if (!journalView.hidden) loadJournal();
+    }
 });
-byId("reviewView").hidden = false;
-setLanguage(readTabValue("studyWebLanguage") === "en" ? "en" : "zh");
-setupTimer();
-setupReview(browserCards);

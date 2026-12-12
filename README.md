@@ -1,10 +1,16 @@
 # AI Study Assistant
 
-AI Study Assistant is a bilingual, local-first learning web application. It combines an AI tutor, quizzes, study plans, and document-grounded answers with a persistent learning journal and an interactive knowledge map. Generation and embeddings run locally through Ollama.
+AI Study Assistant is a bilingual learning app with a tutor, quizzes, study plans, document Q&A, a learning journal and an interactive knowledge map. Use the web edition without installing software or run the FastAPI and Ollama edition locally.
 
 [打开网页版 · Try the web edition](https://yushuaiyuan618-web.github.io/personal-portfolio/study/) · [个人作品集 · Portfolio](https://yushuaiyuan618-web.github.io/personal-portfolio/) · [Run the full app locally](#quick-start)
 
-网页版支持专注计时和复习卡片，数据仅保存在当前浏览器。AI 对话、资料问答、测验和点评需要启动本机完整版，两版卡片分开保存。
+**网页版已开放 AI 功能**。从个人作品集进入后可以直接提问。第一次使用时选择「浏览器 AI」或「云端 AI」。无需安装 Ollama。两种模式都能使用问答、讲解、测验、计划、资料问答和复习点评，学习记录与本机版分开保存。
+
+- **浏览器 AI** 免登录，首次从 Hugging Face 下载约 397 MB 的 Qwen3 0.6B 模型。建议使用新版桌面浏览器和 Wi-Fi。回答速度和缓存取决于设备、网络及浏览器支持。小模型可能答错或生成质量不稳定的题目。
+- **云端 AI** 需要登录 Puter。发送的内容包括当前问题以及相关对话、卡片或资料片段。消耗访客自己的额度或余额，使用前请阅读 [Puter 计费说明](https://docs.puter.com/user-pays-model/)。请勿提交敏感信息。
+- **存储** 由浏览器管理。共用设备上的同一浏览器配置可能显示之前的记录，清除网站数据会丢失进度。网页版资料检索、知识地图和 PDF 导出与桌面版有差异，详见 [部署说明](docs/DEPLOYMENT.md)。
+
+The web edition offers on-device [Qwen3 0.6B](https://huggingface.co/unsloth/Qwen3-0.6B-GGUF) through [wllama](https://github.com/ngxson/wllama) with a first-use download of about 397 MB. Optional [Puter cloud AI](https://docs.puter.com/user-pays-model/) uses the visitor’s account and quota. Choose it only if you agree to send your prompts and relevant context to the provider.
 
 ![Study Home showing a binary search plan and five cards due for review](docs/study-home.png)
 
@@ -45,9 +51,9 @@ This project explores practical AI in education beyond generic chat. It combines
 
 The interface and generated content can switch between English and Simplified Chinese.
 
-## Local-First, No Paid AI API Dependency
+## Desktop edition
 
-All AI work is designed to run on the user's computer:
+The desktop configuration runs on the learner’s computer.
 
 - **Generation:** Ollama with `qwen3.5:4b`
 - **Embeddings:** Ollama with `bge-m3`
@@ -140,7 +146,7 @@ frontend/
 ├── review.js, plan.js    # Recall practice and task checklists
 ├── practice.js           # Quiz navigation and in-tab recovery
 └── knowledge-map.js      # Mind map and knowledge graph interactions
-web/                      # Browser-only card storage and static page export
+web/                      # Browser inference, local storage and Pages export
 docs/                     # Architecture, testing, deployment, and portfolio notes
 examples/                 # Non-sensitive sample material for RAG testing
 tests/                    # Python and JavaScript feature checks
@@ -262,14 +268,14 @@ See [Open-Source Acknowledgements](docs/OPEN_SOURCE.md) for licenses and links.
 
 ## Current Limitations
 
-- Ollama and both models must be installed locally; speed depends on the user's hardware.
+- Only the desktop edition requires Ollama and both models. Speed depends on the learner's hardware.
 - Refreshing clears chat context and recall drafts. The same tab can resume a timer, quiz and document selections when browser storage is available. FastAPI keeps up to 50 recent quiz sessions and 10 temporary documents in memory. Restarting it clears both. Cards, the current plan, journal and extracted knowledge stay in `data/learning_journal.sqlite3`.
 - PDF support extracts embedded text only; scanned/image-only PDFs require OCR, which is not included.
 - Uploads are limited to PDF, UTF-8 TXT, and Markdown, with at most 10 temporary documents of 10 MB each.
 - Retrieval uses an exact in-memory search and has not been benchmarked for production-scale corpora.
 - Knowledge extraction depends on the local model and can miss concepts or relationships. The map shows one topic at a time, up to 500 concepts and 2,000 relationships within that topic.
 - Generated learning content can still be incorrect and should be reviewed for high-stakes study.
-- The hosted web edition supports focus sessions and plain-text review cards. Web cards stay in the visitor’s browser and are lost when site data is cleared. AI features require the local edition.
+- The public edition uses browser storage, keyword-based document retrieval and links between questions and terms in their answers. It has no cross-device account sync.
 
 ## Future Work
 
