@@ -98,7 +98,7 @@ Expected: a focused explanation with a concrete example.
 - Topic: `Python lists`
 - Difficulty: **Medium**
 
-Expected: exactly five questions with four options each. Submit all answers to see deterministic scoring and explanations.
+Answer questions 2 and 4, refresh, then choose **Continue quiz** on Study Home. Both choices should remain checked. Submit early to jump to the first blank. Complete the quiz and check the score. If there are mistakes, choose **Retry missed questions** and verify that the new round includes only those questions. The original score belongs to the original round.
 
 Choose **Save mistakes** if the quiz has missed questions. Open **Review Cards**, write an answer from memory, and optionally choose **Check my reasoning**. Compare with **Show answer** and choose a rating. Refresh and verify the due count and next review time. You can also create and review cards manually with Ollama stopped.
 
@@ -116,7 +116,7 @@ Check a task, reload the page and click the plan on Study Home. Verify that the 
 ### 5. Documents and Local RAG
 
 1. Open **Documents**.
-2. Upload `examples/sample_study_notes.txt`.
+2. Upload `examples/sample_study_notes.txt`. Refresh and reopen Documents. Expand **Details and preview** and verify that the file is still available.
 3. Keep the document selected.
 4. Ask: `Why should the validation set be separate from the test set?`
 

@@ -6,12 +6,12 @@ AI Study Assistant is a bilingual, local-first learning web application. It comb
 
 ## What's new · December 12, 2026
 
-**自主学习更新**　从学习首页提问、继续上次的计划，或复习到期卡片。做完测验可以一次收藏错题。复习时先用自己的话作答，再选择 AI 点评、查看参考答案，并根据记忆情况安排下次复习。学习计划和任务进度保存在本机。
+**自主学习更新**　在首页输入一次主题，就能带到讲解、测验、计划或资料问答。测验支持刷新续答、定位漏题和只练错题。复习时可以先用自己的话作答，再看 AI 点评和参考答案。计划按天折叠，自动展开第一个未完成的学习日。
 
-1. **Start on Study Home.** Ask a question, open a recent journal entry, or jump to the next unchecked task. The desktop sidebar includes a 25-minute focus timer.
-2. **Practice a concept.** Choose **Quiz me** below an explanation, answer, journal entry, or plan day. After submission, **Save mistakes** copies missed questions, options and worked answers into your deck. Identical cards are skipped.
+1. **Start on Study Home.** Enter a topic and choose a tool to prefill its form, or press Enter to ask in Chat. Use **New chat** to clear conversation context without affecting the journal.
+2. **Practice a concept.** Choose **Quiz me** below an answer or plan day. **Continue quiz** resumes an interrupted attempt. After submission, **Retry missed questions** reuses just those questions without calling the model. **Save mistakes** copies them into your deck, skipping identical cards.
 3. **Recall before revealing.** Write an answer in **Review Cards**. Optionally choose **Check my reasoning** for feedback and a follow-up question. Reveal the answer and rate your recall. Forgot schedules another try in ten minutes, Unsure in one day, and Got it in two days or twice the previous interval, up to 90 days.
-4. **Pick up tomorrow.** The app stores one active plan and its checklist in local SQLite. Creating a replacement asks for confirmation and keeps your old plan until the new one saves. Review cards are separate copies. Deleting a journal entry leaves its saved cards intact.
+4. **Pick up tomorrow.** The app stores one active plan and opens the first unfinished day. Creating a replacement asks for confirmation and keeps your old plan until the new one saves. Review cards are separate copies. Deleting a journal entry leaves its saved cards intact.
 
 Manual cards, self-rating and saved checklists work without a running model. AI feedback is optional and can be wrong. The app keeps recall drafts and feedback out of the journal and does not use them to grade cards automatically.
 
@@ -125,6 +125,7 @@ frontend/
 ├── journal.js            # Journal controls and PDF export
 ├── study.js, study.css   # Study Home, focus timer and shared actions
 ├── review.js, plan.js    # Recall practice and task checklists
+├── practice.js           # Quiz navigation and in-tab recovery
 └── knowledge-map.js      # Mind map and knowledge graph interactions
 docs/                     # Architecture, testing, deployment, and portfolio notes
 examples/                 # Non-sensitive sample material for RAG testing
@@ -248,7 +249,7 @@ See [Open-Source Acknowledgements](docs/OPEN_SOURCE.md) for licenses and links.
 ## Current Limitations
 
 - Ollama and both models must be installed locally; speed depends on the user's hardware.
-- Refreshing clears active chat context, recall drafts, the timer and unfinished quizzes. Restarting FastAPI clears uploaded documents, their indexes and unfinished quiz keys. Review cards, the current plan, journal and extracted knowledge stay in `data/learning_journal.sqlite3`.
+- Refreshing clears chat context, recall drafts and the timer. The same tab can resume a quiz and document selections when browser storage is available. FastAPI keeps up to 50 recent quiz sessions and 10 temporary documents in memory. Restarting it clears both. Cards, the current plan, journal and extracted knowledge stay in `data/learning_journal.sqlite3`.
 - PDF support extracts embedded text only; scanned/image-only PDFs require OCR, which is not included.
 - Uploads are limited to PDF, UTF-8 TXT, and Markdown, with at most 10 temporary documents of 10 MB each.
 - Retrieval uses an exact in-memory search and has not been benchmarked for production-scale corpora.

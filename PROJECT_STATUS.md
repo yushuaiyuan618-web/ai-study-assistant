@@ -1,7 +1,16 @@
 # AI Study Assistant - Project Status
 
 ## Current Stage
-Step 16 self-study dashboard, review cards, local AI feedback and resumable plans complete and verified
+Step 17 self-study usability and recovery improvements complete and verified
+
+## December 12, 2026 usability pass
+
+- Tested the previous release in isolated Edge sessions. Found an upload blocking unrelated requests, inaccessible temporary documents after reload, lost quiz selections, missing quiz exit/navigation, vague offline errors, disappearing recall drafts and a mobile header that scrolled away when jumping to a question.
+- Moved parsing and embedding to a worker thread. The document view lists ready files, collapses previews and restores per-tab exclusions. Temporary files still live only in the backend process.
+- Added in-tab quiz recovery, progress navigation, a confirmed exit and targeted retries using only the previous round's mistakes. The server keeps up to 50 pending sessions. Public questions never contain the grading key.
+- Quick tools now use the home input. Chat can start a fresh context. Plans show per-day counts and open at the next task. Review lists display 20 items at a time and search the full deck. A failed refresh keeps the current draft in the open page.
+- Verified 58 Python tests, all three JavaScript suites, syntax checks and dependency consistency. Live local model checks covered a five-question quiz, restoring two selected answers, retrying four missed questions, and a Chinese answer grounded in the sample English notes. Edge downloaded the journal PDF and its extracted text included the source filename.
+- Controlled Edge tests covered model unavailability, expired quizzes, restricted browser storage, a 30-day plan, a 65-card deck, chat context reset, and both languages at 320px. Temporary SQLite databases kept user records out of the tests.
 
 ## December 12, 2026 update
 
@@ -274,13 +283,13 @@ Step 16 self-study dashboard, review cards, local AI feedback and resumable plan
 - Model extraction/classification is probabilistic. Conservative matching can leave duplicates and strict source checks can omit valid relationships; the real six-question corpus retained only one directly supported edge.
 - Background inference shares local hardware and cannot preempt an already-running Ollama call. A single Uvicorn process is recommended; foreground-idle accounting is process-local.
 - Knowledge extraction bounds each model input to 800 question characters, 2,200 answer characters and 12 existing topics; nodes have one primary topic, and incompatible embedding configurations fail safely pending a future reindexing tool.
-- Step 13 full Journal click/download acceptance still remains manual; Step 15 map interactions and desktop/mobile navigation were actually verified through the now-available Edge browser connection.
+- The journal PDF download was checked with a sample document answer. The wider manual walkthrough remains in `docs/TESTER_GUIDE.md`.
 - AI feedback may be wrong and uses bounded card excerpts. Ratings are chosen by the learner. Recall drafts and feedback are temporary.
 - There is no public hosted demo; reviewers currently need local Ollama and both documented models.
 - A project-level license has not yet been selected; original code is not automatically available for reuse until the repository owner adds one.
 - Local quiz generation took roughly 10–20 seconds in warm-model tests and may be slower after a cold start.
 - Local 30-day Study Plan generation took roughly 60 seconds in the latest warm-model test and may be slower after a cold start.
-- Unfinished quizzes are intentionally lost when the FastAPI process restarts.
+- A quiz can resume in the same tab while the backend retains its session. Submitted results are page-local. Restarting FastAPI clears unfinished attempts.
 - Only one plan is stored. The current deck is loaded in full for local search and scheduling.
 - Uploaded documents are intentionally lost when the FastAPI process restarts.
 - RAG chunks and embeddings are intentionally lost when the FastAPI process restarts and are rebuilt only by uploading documents again.

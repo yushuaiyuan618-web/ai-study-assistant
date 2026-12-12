@@ -63,7 +63,7 @@ Important state boundaries:
 - AI Chat history exists in the current browser page and includes only successful user/assistant turns.
 - Explain is one-shot and does not read Chat history.
 - Quiz, Study Plan, and Documents have separate UI state.
-- Only the selected interface language is stored in `localStorage`.
+- Only the selected language goes into `localStorage`. The tab uses `sessionStorage` for the unfinished quiz ID, selected option indexes and deselected document IDs. Disabled storage leaves the live page usable.
 - AI and uploaded text are rendered using text nodes and controlled DOM elements, not injected HTML.
 
 ## API Layer
@@ -76,7 +76,8 @@ Important state boundaries:
 | `POST /api/chat` | Bounded multi-turn study chat | Successful Q&A is eligible for journal capture |
 | `POST /api/explain` | One-shot styled explanation | Successful Q&A is eligible for journal capture |
 | `POST /api/quiz/generate` | Generate and validate five questions | Answer key stored temporarily |
-| `POST /api/quiz/submit` | Deterministic Python scoring | Quiz removed after submission |
+| `GET/DELETE /api/quiz/{id}` | Recover public questions or discard an attempt | Answer keys remain server-side |
+| `POST /api/quiz/submit` | Score exactly the expected number of answers once | Consumes the attempt and prepares an optional retry for missed questions |
 | `POST /api/study-plan` | Generate and validate a 7/30-day plan | None on backend |
 | `GET/PUT /api/study/plan` | Read or replace one plan | SQLite, replacement requires matching previous ID |
 | `PATCH/DELETE /api/study/plan/{id}` | Toggle one task or clear the plan | SQLite, checks day and task bounds |
@@ -85,6 +86,7 @@ Important state boundaries:
 | `POST /api/study/cards/{id}/rate` | Schedule the next review | Transaction checks revision and updates interval |
 | `POST /api/study/feedback` | Compare a draft to a saved card with local Qwen | Reads the card, leaves the schedule and journal unchanged |
 | `POST /api/documents/upload` | Parse, chunk, and embed a document | Temporary process memory |
+| `GET /api/documents` | Return ready previews and the count still being indexed | Reads current process memory, no response caching |
 | `POST /api/documents/ask` | Search temporary indexes and generate a grounded answer | Successful Q&A is eligible for journal capture |
 | `DELETE /api/documents/{id}` | Remove document and index | Deletes temporary state |
 | `/api/journal/*` | Manage journal entries, settings, and PDF export | Local SQLite journal and settings |
@@ -111,11 +113,15 @@ Quiz and Study Plan use an Ollama-compatible JSON Schema response format. The re
 
 Malformed structured output is retried once, then converted to a controlled application error. Quiz scoring is deterministic Python logic and never asks the model to grade itself.
 
+Generated quizzes have five questions. A retry uses the same IDs, options and explanations for the missed subset and may contain one to five questions. A lock protects length checking and single-use submission. The server retains at most 50 pending sessions, evicting the oldest first.
+
 ### Generation Errors
 
 The service distinguishes invalid configuration, unavailable Ollama, missing models, request timeout, empty output, and other generation failures. Empty normal-text output is retried once. Technical details stay in server logs while the browser receives stable error codes.
 
 ## Document Ingestion
+
+The upload handler reads a bounded file and delegates parsing and indexing to a worker thread. Other endpoints stay responsive while the embedding model loads. The single-user document view reloads ready files from the current process and briefly polls while indexing is pending.
 
 ```mermaid
 flowchart LR
@@ -197,7 +203,7 @@ The Knowledge Map reads stored topics and relationships through the knowledge AP
 | Interface language | Browser `localStorage` | Until browser storage is cleared |
 | Chat messages/context | Browser memory | Until page refresh |
 | Explain result | Browser memory/DOM | Until page refresh |
-| Quiz answer keys | FastAPI process dictionary | Until submission or restart |
+| Quiz answer keys | FastAPI process dictionary | Until submission, discard, eviction or restart |
 | Active plan, checklist, review cards and due times | Local SQLite | Across restarts |
 | Recall draft, optional feedback and focus timer | Browser memory | Temporary, cleared on reload |
 | Parsed documents | FastAPI process dictionary | Until deletion or restart |
