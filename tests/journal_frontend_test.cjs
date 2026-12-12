@@ -79,6 +79,8 @@ vm.runInContext(journalSource, context);
 vm.runInContext(fs.readFileSync("frontend/knowledge-map.js", "utf8"), context);
 vm.runInContext(mainSource.slice(mainSource.indexOf("const translations ="), mainSource.indexOf("const errorTranslationKeyByCode")), context);
 vm.runInContext("let currentLanguage = 'en';", context);
+vm.runInContext(fs.readFileSync("frontend/study.js", "utf8"), context);
+vm.runInContext("for (const [key, [en, zh]] of Object.entries(studyLabels)) { translations.en[key] = en; translations.zh[key] = zh; }", context);
 elements.get("#journalKind").value = "all";
 elements.get("#journalOrder").value = "newest";
 elements.get("#journalExportScope").value = "filtered";

@@ -6,17 +6,24 @@
     <title>AI Study Assistant</title>
     <link rel="stylesheet" href="vendor/katex/katex.min.css">
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="study.css">
+    <link rel="icon" href="logo.svg">
 </head>
 <body>
     <div class="app-layout">
         <aside class="sidebar">
             <div class="brand">
-                <span class="brand-logo" aria-hidden="true">✦</span>
+                <img src="logo.svg" width="35" height="35" alt="">
                 <span class="brand-name" data-i18n="appName">AI Study Assistant</span>
             </div>
 
             <nav class="sidebar-nav" aria-label="Main navigation" data-i18n-aria-label="mainNavigation">
-                <button class="nav-item active" type="button" data-view="chat" aria-current="page">
+                <button class="nav-item active" type="button" data-view="home" aria-current="page">
+                    <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-8H9v8H4a1 1 0 0 1-1-1z"/></svg>
+                    <span data-i18n="home"></span>
+                </button>
+                <span class="nav-label" data-i18n="tools"></span>
+                <button class="nav-item" type="button" data-view="chat">
                     <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"></path>
                     </svg>
@@ -51,6 +58,11 @@
                     </svg>
                     <span data-i18n="documents">Documents</span>
                 </button>
+                <span class="nav-label" data-i18n="library"></span>
+                <button class="nav-item" type="button" data-view="review">
+                    <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M6 5h12M9 2h6m-6 12 2 2 4-4"/></svg>
+                    <span data-i18n="review"></span><span id="dueBadge" hidden></span>
+                </button>
                 <button class="nav-item" type="button" data-view="journal">
                     <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M5 3h14v18H5zM9 7h6M9 11h6M9 15h4"></path>
@@ -66,26 +78,38 @@
                 </button>
             </nav>
 
-            <p class="sidebar-footer" data-i18n="sidebarFooter">AI-powered personalized learning</p>
+            <div class="sidebar-bottom">
+                <div class="focus-box">
+                    <span><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="14" r="8"/><path d="M9 2h6m-3 0v4m0 8 3-3m3-3 2-2"/></svg><span data-i18n="focus"></span></span>
+                    <div><strong id="timer" role="timer">25:00</strong>
+                        <button id="playTimer" type="button" data-i18n-aria-label="startTimer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v18l15-9z"/></svg></button>
+                        <button id="resetTimer" type="button" data-i18n-aria-label="resetTimer"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 8M4 4v6h6"/></svg></button>
+                    </div>
+                </div>
+                <p class="sidebar-footer"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 8 3v7q0 6-8 10-8-4-8-10V5zm-4 9 3 3 5-5"/></svg><span data-i18n="localData"></span></p>
+            </div>
         </aside>
 
         <main class="main-content">
             <header class="main-header">
                 <div class="header-copy">
-                    <h1 data-i18n="appName">AI Study Assistant</h1>
-                    <p data-i18n="subtitle">Learn smarter with your personal AI tutor.</p>
+                    <button id="toggleSidebar" type="button" data-i18n-aria-label="toggleSidebar" aria-expanded="true"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="16" rx="2.5"/><path d="M9 4v16"/></svg></button>
+                    <h1 id="viewTitle" data-i18n="home"></h1>
                 </div>
 
                 <div class="header-actions">
+                    <span class="today"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4m8-4v4M3 10h18"/></svg><time id="today"></time></span>
                     <label class="visually-hidden" for="mobileViewSelect" data-i18n="mobileNavigationLabel">
                         Choose mode
                     </label>
                     <select class="mobile-view-select" id="mobileViewSelect">
+                        <option value="home" data-i18n="home"></option>
                         <option value="chat" data-i18n="aiChat">AI Chat</option>
                         <option value="explain" data-i18n="explain">Explain</option>
                         <option value="quiz" data-i18n="quiz">Quiz</option>
                         <option value="study-plan" data-i18n="studyPlan">Study Plan</option>
                         <option value="documents" data-i18n="documents">Documents</option>
+                        <option value="review" data-i18n="review"></option>
                         <option value="journal" data-i18n="journal">Learning Journal</option>
                         <option value="knowledge-map" data-i18n="knowledgeMap">Knowledge Map</option>
                     </select>
@@ -98,28 +122,98 @@
                 </div>
             </header>
             <p class="journal-capture-warning" id="journalCaptureWarning" role="status" hidden></p>
+            <p id="studyNotice" role="status" hidden></p>
 
-            <section class="chat-area" id="chatArea" aria-label="Chat messages" data-i18n-aria-label="chatMessages">
+            <section id="homeView" class="study-scroll">
+                <div class="dashboard">
+                    <div class="hero">
+                        <h2 data-i18n="homeTitle"></h2>
+                        <p data-i18n="homeSubtitle"></p>
+                        <form id="homeForm">
+                            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9M19 2v6m-3-3h6"/></svg>
+                            <input id="homeInput" type="text" required data-i18n-placeholder="homePrompt" data-i18n-aria-label="inputLabel">
+                            <button data-i18n-aria-label="send"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
+                        </form>
+                    </div>
+                    <h2 class="dash-title" data-i18n="quick"></h2>
+                    <div class="quick-tools">
+                        <button data-open="explain" class="violet">
+                            <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M11 22c0-4-5-5-5-11a10 10 0 0 1 20 0c0 6-5 7-5 11z"/><path d="M12 26h8m-6 4h4M16 22v-9m-4-2 4 3 4-3"/></svg>
+                            <strong data-i18n="explain"></strong><small data-i18n="explainHint"></small>
+                        </button>
+                        <button data-open="quiz" class="amber">
+                            <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="5" width="22" height="25" rx="4"/><rect x="11" y="2" width="10" height="6" rx="2"/><path d="m11 18 4 4 7-8"/></svg>
+                            <strong data-i18n="quiz"></strong><small data-i18n="quizHint"></small>
+                        </button>
+                        <button data-open="study-plan" class="mint">
+                            <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="6" width="26" height="23" rx="4"/><path d="M10 3v6m12-6v6M3 13h26M10 19h1m5 0h1m5 0h1m-13 5h1m5 0h1"/></svg>
+                            <strong data-i18n="studyPlan"></strong><small data-i18n="planHint"></small>
+                        </button>
+                        <button data-open="documents" class="blue">
+                            <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 5q0-3 3-3h11l7 7v18q0 3-3 3H9q-3 0-3-3z"/><path d="M19 2v9h8M11 16h10m-10 6h7"/></svg>
+                            <strong data-i18n="documents"></strong><small data-i18n="docsHint"></small>
+                        </button>
+                    </div>
+                    <div class="dash-columns">
+                        <section class="dash-panel">
+                            <header><h2 data-i18n="todayTasks"></h2></header>
+                            <button class="task-row" id="reviewTask" data-open="review">
+                                <span class="task-icon violet"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6m2-2v5l3 2"/></svg></span>
+                                <span><strong data-i18n="review"></strong><small id="reviewHint"></small></span>
+                            </button>
+                            <button class="task-row" id="planTask">
+                                <span class="task-icon mint"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></span>
+                                <span><strong id="planName"></strong><small id="planHint"></small></span>
+                            </button>
+                        </section>
+                        <section class="dash-panel">
+                            <header><h2 id="recentTitle"></h2><button id="recentMore" class="text-link" data-open="journal" data-i18n="viewAll"></button></header>
+                            <div id="recentList"></div>
+                        </section>
+                    </div>
+                </div>
+            </section>
+
+            <section id="reviewView" class="study-scroll" hidden>
+                <div class="review-wrap">
+                    <header class="study-row"><h2 data-i18n="review"></h2><button class="secondary" id="createCard" data-i18n="createCard"></button></header>
+                    <p class="muted" data-i18n="reviewIntro"></p>
+                    <div id="practice"></div>
+                    <header class="study-row"><h3 id="deckTitle"></h3><input type="search" id="cardSearch" data-i18n-placeholder="findCard" data-i18n-aria-label="findCard"></header>
+                    <div id="deck"></div>
+                </div>
+            </section>
+            <dialog id="cardDialog" aria-labelledby="cardTitle">
+                <form id="cardForm">
+                    <h3 id="cardTitle"></h3>
+                    <label><span data-i18n="front"></span><textarea id="front" rows="3" required maxlength="50000"></textarea></label>
+                    <label><span data-i18n="back"></span><textarea id="back" rows="6" required maxlength="50000"></textarea></label>
+                    <p id="cardError" role="alert"></p>
+                    <footer><button type="button" id="cancelCard" class="secondary" data-i18n="journalCancel"></button><button class="primary" data-i18n="saveCard"></button></footer>
+                </form>
+            </dialog>
+
+            <section class="chat-area" id="chatArea" aria-label="Chat messages" data-i18n-aria-label="chatMessages" hidden>
                 <div class="welcome-section" id="welcomeSection">
                     <h2 data-i18n="welcomeTitle">How can I help you learn today?</h2>
 
                     <div class="suggestion-grid">
-                        <article class="suggestion-card">
-                            <h3 data-i18n="explainConcept">Explain a concept</h3>
-                            <p data-i18n="explainPrompt">Explain gradient descent in simple terms</p>
-                        </article>
-                        <article class="suggestion-card">
-                            <h3 data-i18n="quizPractice">Practice with a quiz</h3>
-                            <p data-i18n="quizPrompt">Create a Python quiz for me</p>
-                        </article>
-                        <article class="suggestion-card">
-                            <h3 data-i18n="makeStudyPlan">Make a study plan</h3>
-                            <p data-i18n="studyPlanPrompt">Create a 7-day machine learning study plan</p>
-                        </article>
-                        <article class="suggestion-card">
-                            <h3 data-i18n="askNotes">Ask about my notes</h3>
-                            <p data-i18n="notesPrompt">Help me understand my study materials</p>
-                        </article>
+                        <button type="button" class="suggestion-card">
+                            <strong data-i18n="explainConcept">Explain a concept</strong>
+                            <span data-i18n="explainPrompt">Explain gradient descent in simple terms</span>
+                        </button>
+                        <button type="button" class="suggestion-card">
+                            <strong data-i18n="quizPractice">Practice with a quiz</strong>
+                            <span data-i18n="quizPrompt">Create a Python quiz for me</span>
+                        </button>
+                        <button type="button" class="suggestion-card">
+                            <strong data-i18n="makeStudyPlan">Make a study plan</strong>
+                            <span data-i18n="studyPlanPrompt">Create a 7-day machine learning study plan</span>
+                        </button>
+                        <button type="button" class="suggestion-card">
+                            <strong data-i18n="askNotes">Ask about my notes</strong>
+                            <span data-i18n="notesPrompt">Help me understand my study materials</span>
+                        </button>
                     </div>
                 </div>
 
@@ -280,6 +374,7 @@
                             <p data-i18n="quizScore">Score</p>
                             <h2 id="quizScoreDisplay">0 / 5</h2>
                         </header>
+                        <div class="study-row" id="quizFollowUp"></div>
                         <div class="quiz-result-list" id="quizResultList"></div>
                         <button class="quiz-new-button" id="quizNewButton" type="button" data-i18n="quizNew">
                             New Quiz
@@ -296,6 +391,7 @@
             >
                 <div class="study-plan-container">
                     <div id="studyPlanSetupState">
+                        <button class="secondary" id="resumePlan" type="button" data-i18n="resumePlan" hidden></button>
                         <header class="study-plan-header">
                             <h2 id="studyPlanViewTitle" data-i18n="studyPlanViewTitle">Build Your Study Plan</h2>
                             <p data-i18n="studyPlanViewSubtitle">Turn your learning goal into a clear daily roadmap.</p>
@@ -376,6 +472,7 @@
                                 </div>
                             </fieldset>
 
+                            <p class="muted" data-i18n="planStorage"></p>
                             <button class="study-plan-generate-button" type="submit" data-i18n="studyPlanGenerate">
                                 Generate Plan
                             </button>
@@ -405,7 +502,11 @@
                             </p>
                         </div>
 
+                        <div class="study-row"><strong id="planProgress"></strong><button class="secondary" id="nextTask" data-i18n="nextTask"></button></div>
+                        <progress id="taskProgress" aria-labelledby="planProgress"></progress>
+                        <button class="secondary" id="retryPlan" data-i18n="retry" hidden></button>
                         <div class="study-plan-day-list" id="studyPlanDayList"></div>
+                        <button class="secondary" id="deletePlan" data-i18n="deletePlan"></button>
                         <button class="study-plan-new-button" id="studyPlanNewButton" type="button" data-i18n="studyPlanNew">
                             Create New Plan
                         </button>
@@ -618,7 +719,7 @@
                 </form>
             </dialog>
 
-            <footer class="input-area" id="chatInputArea">
+            <footer class="input-area" id="chatInputArea" hidden>
                 <form class="chat-form" id="chatForm" aria-busy="false">
                     <label class="visually-hidden" for="messageInput" data-i18n="inputLabel">Study question</label>
                     <textarea
@@ -639,6 +740,9 @@
     <script src="vendor/cytoscape/cytoscape-3.35.0.min.js"></script>
     <script src="journal.js"></script>
     <script src="knowledge-map.js"></script>
+    <script src="study.js"></script>
+    <script src="review.js"></script>
+    <script src="plan.js"></script>
     <script src="script.js"></script>
 </body>
 </html>

@@ -166,6 +166,7 @@ function renderJournal() {
         content.className = "journal-entry-content";
         journalLabeledText(content, "journalQuestion", entry.question);
         journalLabeledText(content, "journalAnswer", entry.answer, true);
+        addStudyActions(content, entry.question, entry.answer, "journal");
         if (entry.sources.length) {
             const sources = entry.sources.map((source) =>
                 `${source.filename}${source.page_number ? ` · ${journalText("documentSourcePage").replace("{number}", source.page_number)}${currentLanguage === "en" ? ` ${source.page_number}` : ""}` : ""}`
@@ -206,7 +207,7 @@ function renderJournal() {
     updateJournalControls();
 }
 
-async function loadJournal() {
+async function loadJournal(entryId = null) {
     const version = ++journalLoadVersion;
     showJournalMessage("journalLoading");
     try {
@@ -222,6 +223,13 @@ async function loadJournal() {
             return loadJournal();
         }
         renderJournal();
+        if (typeof entryId === "string") {
+            const selected = [...journalList.querySelectorAll("details")].find(item => item.dataset.entryId === entryId);
+            if (selected) {
+                selected.open = true;
+                selected.scrollIntoView({block: "start"});
+            }
+        }
         showJournalMessage("");
     } catch (error) {
         if (version === journalLoadVersion) showJournalMessage(error.message === "journalDateError" ? error.message : "journalError");
@@ -253,6 +261,7 @@ function handleJournalStatus(status) {
         warning.hidden = true;
     }
     if (!journalView.hidden) loadJournal();
+    if (!byId("homeView").hidden) loadRecent();
 }
 
 async function exportJournal() {

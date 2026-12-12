@@ -301,14 +301,14 @@ button {
     background: #fcfcfc;
 }
 
-.suggestion-card h3 {
-    margin: 0 0 9px;
+.suggestion-card strong {
     font-size: 15px;
     font-weight: 600;
 }
 
-.suggestion-card p {
-    margin: 0;
+.suggestion-card span {
+    display: block;
+    margin: 8px 0 0;
     color: var(--text-muted);
     font-size: 13px;
     line-height: 1.5;

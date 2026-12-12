@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 520 260">
+ <defs>
+  <linearGradient id="fade"><stop stop-color="white" stop-opacity="0"/><stop offset=".39" stop-color="white"/></linearGradient>
+  <mask id="edge"><path fill="url(#fade)" d="M0 0h520v260H0z"/></mask>
+  <linearGradient id="sky" x2="1" y2=".3"><stop stop-color="#e8e6ff"/><stop offset="1" stop-color="#c7d1ff"/></linearGradient>
+  <linearGradient id="hills" x2=".5" y2="1"><stop stop-color="#b3b5fa"/><stop offset="1" stop-color="#8589ea"/></linearGradient>
+  <linearGradient id="paper"><stop stop-color="#e2e0fe"/><stop offset=".65" stop-color="#fff"/><stop offset="1" stop-color="#cdcafa"/></linearGradient>
+  <linearGradient id="right"><stop stop-color="#c2bff0"/><stop offset=".32" stop-color="white"/><stop offset="1" stop-color="#f7f5ff"/></linearGradient>
+  <linearGradient id="cover" x2=".1" y2="1"><stop stop-color="#8171f6"/><stop offset="1" stop-color="#4535bd"/></linearGradient>
+  <linearGradient id="gold" x2="1" y2="1"><stop stop-color="#ffdb80"/><stop offset="1" stop-color="#ff9351"/></linearGradient>
+  <path id="star" d="M0-12Q1-1 10 0 1 1 0 12-1 1-10 0-1-1 0-12Z"/>
+  <path id="cloud" d="M0 0Q5-12 25-10C35-47 81-45 91-19Q112-26 123-7Q145-8 149 0Z"/>
+  <path id="pine" d="M0 0l-12-1 7-10h-5l7-10h-4l7-14 7 14H3l7 10H5L12-1Z"/>
+ </defs>
+ <g mask="url(#edge)">
+  <path fill="url(#sky)" d="M0 0h520v260H0z"/>
+  <circle cx="435" cy="106" r="78" fill="#fff" opacity=".22"/>
+  <circle cx="435" cy="106" r="58" fill="#fff" opacity=".35"/>
+  <g fill="white" opacity=".72">
+   <use xlink:href="#cloud" transform="translate(41 100) scale(.75)"/>
+   <use xlink:href="#cloud" transform="translate(390 126) scale(1.15)"/>
+   <use xlink:href="#cloud" transform="translate(442 51) scale(.41)"/>
+   <use xlink:href="#cloud" transform="translate(184 43) scale(.48)"/>
+  </g>
+  <path d="M10 217Q111 135 176 168T309 169Q404 111 435 145Q473 163 520 119V260H0Z" fill="#bdc5ff"/>
+  <path d="M0 227Q88 175 161 201T340 208C393 203 460 122 523 158V260H0Z" fill="url(#hills)"/>
+  <path d="M0 242Q105 178 201 224T405 232Q493 201 520 182V260H0Z" fill="#9698f4"/>
+  <g fill="#7478df"><use xlink:href="#pine" transform="translate(499 207) scale(1.2)"/><use xlink:href="#pine" transform="translate(479 217) scale(.75)"/><use xlink:href="#pine" transform="translate(455 224) scale(.46)"/>
+   <path d="M520 189C445 247 375 211 262 260H520Z"/>
+  </g>
+  <path d="M0 235Q120 207 206 236T420 260H0Z" fill="#b9bafa"/>
+ </g>
+ <path d="M72 166C134 183 216 71 161 72C110 72 182 165 320 57" stroke="#8578ee" stroke-width="1.7" stroke-dasharray="5 6" fill="none" stroke-linecap="round"/>
+ <g transform="translate(306 44) rotate(-9)">
+  <path d="M0 4 85-8 26 20Z" fill="#ffca61"/>
+  <path d="m26 20 59-28-55 52Z" fill="#e98041"/>
+  <path d="m30 44 9-22 46-30Z" fill="#ffc457"/>
+  <path d="m35 18 50-26-26 48Z" fill="url(#gold)"/>
+ </g>
+ <g fill="#fff"><use xlink:href="#star" x="241" y="80"/><use xlink:href="#star" x="423" y="69"/><use xlink:href="#star" x="136" y="203"/></g>
+ <g fill="#8978fa"><use xlink:href="#star" transform="translate(188 102) scale(.75)"/><use xlink:href="#star" transform="translate(282 52) scale(.48)"/><use xlink:href="#star" x="444" y="170"/><circle cx="415" cy="91" r="3"/><circle cx="95" cy="122" r="2.5"/></g>
+ <g fill="#ffb748"><use xlink:href="#star" x="467" y="88"/><use xlink:href="#star" transform="translate(214 58) scale(.7)"/><circle cx="166" cy="184" r="4"/></g>
+ <g transform="translate(295 158) rotate(-9)">
+  <path d="M-119-25Q-123-33-115-34L0-12 114-35Q121-36 118-24L100 47Q99 53 91 52Q40 44 10 61Q0 70-11 61Q-51 46-94 53Q-102 54-103 47Z" fill="url(#cover)"/>
+  <path d="M-110-30Q-33-39 0-10Q31-39 110-31L92 44Q37 39 0 57Q-39 40-94 46Z" fill="#bbb7f9"/>
+  <path d="M-108-39Q-47-45 0-12Q48-48 108-39L92 40Q41 32 0 56Q-39 35-96 42Z" fill="#f6f3ff"/>
+  <path d="M-103-44Q-51-53 0-14Q40-52 104-44L88 35Q35 32 0 56Q-33 34-91 36Z" fill="#d5d2ff"/>
+  <path d="M0-15Q-36-53-99-52L-86 29Q-39 28 0 56Z" fill="url(#paper)"/>
+  <path d="M0-15Q38-58 101-53L85 28Q38 28 0 56Z" fill="url(#right)"/>
+  <g stroke="#d6d5f3" stroke-width="3" fill="none" stroke-linecap="round">
+   <path d="M-76-28q36 5 58 23M-74-15q33 4 56 22M-72-2q32 4 55 22M-70 11q17 3 32 9M19-5q24-20 60-24M18 8q24-20 58-23M18 21q24-19 55-22M17 33q16-12 30-16"/>
+  </g>
+  <path d="M47 30Q62 23 69 24L60 72 51 62 39 76Z" fill="url(#gold)"/>
+ </g>
+</svg>

@@ -405,7 +405,7 @@ const DOCUMENT_MAX_COUNT = 10;
 const SUPPORTED_DOCUMENT_EXTENSIONS = ["pdf", "txt", "md"];
 
 const savedLanguage = localStorage.getItem("studyAssistantLanguage");
-let currentLanguage = savedLanguage === "zh" ? "zh" : "en";
+let currentLanguage = (savedLanguage || navigator.language).startsWith("zh") ? "zh" : "en";
 let isSending = false;
 let isExplaining = false;
 let selectedExplainStyle = "simple";
@@ -454,6 +454,10 @@ function applyLanguage(language) {
     updateDocumentLocalizedText();
     updateJournalLocalizedText();
     updateKnowledgeMapLanguage();
+    updateStudyLanguage();
+    document.querySelectorAll("[data-missed]").forEach(button => {
+        button.textContent = studyText("missed", button.dataset.missed);
+    });
 
     localStorage.setItem("studyAssistantLanguage", language);
 }
@@ -570,7 +574,20 @@ function setSendingState(sending) {
     chatForm.setAttribute("aria-busy", sending);
 }
 
-function setActiveView(view) {
+function setActiveView(view, entryId = null) {
+    byId("homeView").hidden = view !== "home";
+    byId("reviewView").hidden = view !== "review";
+    const key = mobileViewSelect.querySelector('option[value="' + view + '"]').dataset.i18n;
+    byId("viewTitle").dataset.i18n = key;
+    byId("viewTitle").textContent = translations[currentLanguage][key];
+    if (view === "home") {
+        updateStudyLanguage();
+        loadRecent();
+        loadCards();
+    } else if (view === "review") {
+        renderReview();
+        loadCards();
+    }
     const isChatView = view === "chat";
     const isExplainView = view === "explain";
     const isQuizView = view === "quiz";
@@ -611,7 +628,7 @@ function setActiveView(view) {
     } else if (isDocumentsView) {
         (uploadedDocuments.length ? documentQuestion : documentInput).focus();
     } else if (isJournalView) {
-        loadJournal();
+        loadJournal(entryId);
     } else if (isKnowledgeMapView) {
         openKnowledgeMap();
     }
@@ -947,7 +964,9 @@ function renderMarkdown(container, markdown) {
             continue;
         }
 
-        const paragraphLines = [];
+        // Always consume a line, including unsupported fences and empty headings.
+        const paragraphLines = [line.trim()];
+        index += 1;
         while (
             index < lines.length &&
             lines[index].trim() &&
@@ -1066,16 +1085,19 @@ async function sendMessage() {
 
         const data = await response.json();
         loadingMessage.remove();
-        displayAssistantMessage(data.reply);
+        const reply = displayAssistantMessage(data.reply);
+        addStudyActions(reply.querySelector(".message-content"), message, data.reply, "chat");
+        scrollChatToBottom();
         rememberSuccessfulTurn(message, data.reply);
         handleJournalStatus(data.journal_status);
     } catch {
         loadingMessage.remove();
-        displayAssistantMessage(
+        const failure = displayAssistantMessage(
             translations[currentLanguage][errorTranslationKey],
             "error",
             errorTranslationKey
         );
+        failure.querySelector(".message-content").append(studyButton("retry", () => openTopic("chat", message)));
     } finally {
         setSendingState(false);
         messageInput.focus();
@@ -1124,6 +1146,7 @@ async function requestExplanation() {
 
         const data = await response.json();
         displayExplainOutput(data.reply);
+        addStudyActions(explainOutput, topic, data.reply, "explain");
         handleJournalStatus(data.journal_status);
     } catch {
         displayExplainOutput(
@@ -1241,6 +1264,7 @@ function renderQuizQuestions() {
     quizSetupState.hidden = true;
     quizResultsState.hidden = true;
     quizQuestionsState.hidden = false;
+    quizView.scrollTop = 0;
     clearQuizMessage(quizAnswerMessage);
 }
 
@@ -1330,6 +1354,7 @@ function appendResultDetail(container, labelKey, value) {
 }
 
 function renderQuizResults(resultData) {
+    const mistakes = [];
     quizResultList.textContent = "";
     quizScoreDisplay.textContent = `${resultData.score} / ${resultData.total}`;
 
@@ -1366,11 +1391,23 @@ function renderQuizResults(resultData) {
             question.options[result.correct_answer]
         );
         appendResultDetail(resultCard, "quizExplanation", result.explanation);
+        if (!result.correct) {
+            const options = question.options.map((option, i) => String.fromCharCode(65 + i) + ". " + option);
+            const prompt = [question.question, ...options].join("\n\n");
+            mistakes.push({
+                source: "quiz",
+                question: prompt,
+                answer: options[result.correct_answer] + "\n\n" + result.explanation
+            });
+            resultCard.append(studyButton("explainAgain", () => openTopic("explain", prompt)));
+        }
         quizResultList.appendChild(resultCard);
     });
 
     quizQuestionsState.hidden = true;
     quizResultsState.hidden = false;
+    quizFollowUp(mistakes);
+    quizView.scrollTop = 0;
 }
 
 function returnToQuizSetup(messageKey = "", state = "") {
@@ -1533,9 +1570,9 @@ function renderStudyPlan() {
         tasksLabel.dataset.i18n = "studyPlanTasks";
         tasksLabel.textContent = translations[currentLanguage].studyPlanTasks;
 
-        studyDay.tasks.forEach((task) => {
+        studyDay.tasks.forEach((task, index) => {
             const taskItem = document.createElement("li");
-            taskItem.textContent = task;
+            taskItem.append(taskCheckbox(studyDay.day, index, task));
             taskList.appendChild(taskItem);
         });
 
@@ -1547,11 +1584,17 @@ function renderStudyPlan() {
         );
         estimatedTime.dataset.studyMinutes = studyDay.estimated_minutes;
         appendStudyPlanDetail(daySection, "studyPlanDailyGoal", studyDay.goal);
+        const actions = studyElement("div", "study-actions");
+        actions.append(studyButton("explainAgain", () => openTopic("explain", studyDay.focus)),
+            studyButton("practiceQuiz", () => openTopic("quiz", studyDay.focus)));
+        daySection.append(actions);
         studyPlanDayList.appendChild(daySection);
     });
 
     studyPlanSetupState.hidden = true;
     studyPlanResultState.hidden = false;
+    studyPlanView.scrollTop = 0;
+    updatePlanProgress();
 }
 
 async function generateStudyPlanRequest() {
@@ -1566,9 +1609,14 @@ async function generateStudyPlanRequest() {
         return;
     }
 
-    if (isGeneratingStudyPlan) {
+    if (isGeneratingStudyPlan || planLoading) {
         return;
     }
+    if (planFailed) {
+        await loadSavedPlan();
+        if (planFailed || savedPlan) return;
+    }
+    if (savedPlan && !confirm(studyText("replacePlan"))) return;
 
     const requestLanguage = currentLanguage;
     const requestLevel = selectedStudyLevel;
@@ -1610,10 +1658,12 @@ async function generateStudyPlanRequest() {
 
         currentStudyPlan = {
             plan: data,
+            completed: [],
             level: requestLevel,
             dailyMinutes,
             durationDays: requestDuration
         };
+        await storePlan();
         clearStudyPlanMessage();
         renderStudyPlan();
     } catch {
@@ -1637,6 +1687,8 @@ function resetStudyPlan() {
     studyPlanDayList.textContent = "";
     studyPlanResultState.hidden = true;
     studyPlanSetupState.hidden = false;
+    updatePlanProgress();
+    studyPlanView.scrollTop = 0;
     clearStudyPlanMessage();
     studyPlanGoal.focus();
 }
@@ -1806,6 +1858,7 @@ async function askDocumentQuestion() {
 
         clearDocumentAskMessage();
         renderDocumentAnswer(data);
+        if (data.sources.length) addStudyActions(documentAnswerOutput, question, data.reply, "rag");
         handleJournalStatus(data.journal_status);
     } catch {
         showDocumentAskMessage(errorTranslationKey, "error");
@@ -2082,7 +2135,7 @@ explainTopic.addEventListener("input", clearExplainMessage);
 quizTopic.addEventListener("input", () => clearQuizMessage(quizSetupMessage));
 
 documentQuestion.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" && !event.shiftKey) {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
         event.preventDefault();
         askDocumentQuestion();
     }
@@ -2091,7 +2144,7 @@ documentQuestion.addEventListener("keydown", (event) => {
 documentQuestion.addEventListener("input", clearDocumentAskMessage);
 
 messageInput.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" && !event.shiftKey) {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
         event.preventDefault();
         sendMessage();
     }
@@ -2139,7 +2192,12 @@ studyDurationButtons.forEach((button) => {
     });
 });
 
+for (const [key, [en, zh]] of Object.entries(studyLabels)) {
+    translations.en[key] = en;
+    translations.zh[key] = zh;
+}
 applyLanguage(currentLanguage);
 updateDocumentEmptyState();
 initializeJournal();
 initializeKnowledgeMap();
+initializeStudy();
