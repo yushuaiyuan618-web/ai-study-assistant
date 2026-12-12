@@ -94,7 +94,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .task-row, .recent-row, .text-link { border: none; padding: 0; background: none; text-align: left; }
 .task-row, .recent-row { width: 100%; min-height: 74px; font-size: 14px; }
 .task-row strong { font-size: 15px; }
-.task-row + .task-row, .recent-row + .recent-row { border-top: 1px solid #eff0f6; }
+.task-row:not([hidden]) + .task-row, .recent-row + .recent-row { border-top: 1px solid #eff0f6; }
 .task-icon { display: grid; place-items: center; width: 39px; height: 39px; border-radius: 12px; flex-shrink: 0; }
 .task-row span:nth-child(2), .recent-row span { flex: 1; min-width: 0; }
 .task-row small, .task-row strong, .recent-row span, .card-info strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -137,7 +137,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 #cardDialog::backdrop { background: #14163555; }
 #cardTitle { margin-top: 0; }
 #cardForm footer { justify-content: end; }
-#studyNotice { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 10; color: white; background: #302e54; border-radius: 12px; padding: 12px 18px; font-size: 14px; box-shadow: 0 4px 30px #28204220; }
+#studyNotice { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 10; color: white; background: #302e54; border-radius: 12px; padding: 12px 18px; font-size: 14px; box-shadow: 0 4px 30px #28204220; pointer-events: none; }
 .danger, #cardError, .again, #deletePlan { color: #bc4343; }
 .good { color: #11755b; }
 #taskProgress { width: 100%; height: 12px; accent-color: var(--accent); margin: 10px 0; }
@@ -161,7 +161,24 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
     background: white; border: 1px solid var(--border); border-radius: 16px;
     padding: clamp(16px,2vw,26px); min-width: 0;
 }
-.study-plan-day h3, .quiz-question h3 { color: var(--accent); }
+.day-number, .quiz-question h3 { color: var(--accent); }
+.study-plan-day summary {
+    display: grid; grid-template-columns: auto 1fr auto auto; align-items: center;
+    gap: 14px; font-size: 15px; cursor: pointer; list-style: none;
+}
+.study-plan-day summary::after {
+    content: ""; width: 7px; height: 7px; border-right: 1.5px solid var(--text-muted);
+    border-bottom: 1.5px solid var(--text-muted); transform: rotate(45deg);
+}
+.study-plan-day[open] summary::after { transform: rotate(225deg); }
+.day-number, .day-count { font-size: 13px; font-weight: 600; }
+.day-count { color: var(--text-muted); }
+.day-focus { overflow-wrap: anywhere; }
+.study-plan-day[open] { border-color: #cbc6fb; }
+.study-plan-day.completed .day-count { color: #11755b; }
+.study-plan-day-list { gap: 10px; }
+.study-plan-day:not([open]) { padding-block: 16px; }
+#quizTopicDisplay { overflow-wrap: anywhere; min-width: 0; }
 .quiz-result.incorrect { border-left: 4px solid #da8660; }
 .quiz-result.correct { border-left: 4px solid #4bb59d; }
 .quiz-result p, .quiz-option > span { font-size: 15px; line-height: 1.65; }
@@ -170,6 +187,27 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .study-plan-day li + li { margin-top: 9px; }
 .study-plan-day-detail { font-size: 14px; margin-top: 12px; }
 #deletePlan { margin-right: 8px; }
+.quiz-tracker {
+    position: sticky; top: 0; z-index: 1; display: flex; align-items: center;
+    justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 12px 0;
+    background: #fafbfe; border-bottom: 1px solid var(--border);
+}
+#answeredCount { font-size: 14px; color: var(--text-muted); }
+#questionSteps { display: flex; gap: 6px; }
+#questionSteps button {
+    width: 34px; height: 34px; background: white; border-radius: 10px;
+    border: 1px solid var(--border); font-size: 14px; color: var(--text-muted);
+}
+#questionSteps button.done { color: white; background: var(--accent); border-color: var(--accent); }
+#questionSteps button:hover { border-color: var(--accent); }
+.quiz-question { scroll-margin-top: 84px; }
+.quiz-question:focus-within { border-color: #b1a7fa; }
+.document-item { padding: 15px 0; }
+.document-item summary { margin-top: 10px; font-size: 13px; color: var(--accent); cursor: pointer; }
+.document-preview { max-height: 260px; overflow: auto; }
+.document-answer { scroll-margin-top: 18px; }
+#reviewWarning { color: #97571d; }
+#newChat { white-space: nowrap; }
 @media (max-width: 1100px) {
     .sidebar { flex-basis: 210px; padding-inline: 12px; }
     .brand-name { font-size: 15px; }
@@ -192,12 +230,17 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 @media (max-width: 720px) {
     .main-header { padding: 12px 16px; min-height: 58px; }
     .header-copy, .today { display: none; }
-    .header-actions { width: 100%; justify-content: space-between; }
+    .header-actions { width: 100%; justify-content: space-between; gap: 8px; }
+    #newChat { order: 1; }
+    .language-switcher { order: 2; }
+    .mobile-view-select { flex-shrink: 1; }
     .mobile-view-select { font-size: 14px; width: min(55%,200px); }
     .dashboard, .review-wrap { padding: 16px; }
     .dash-title { margin: 24px 0 13px; }
     .dash-columns { margin-top: 18px; }
     .dash-panel h2, .dash-title { font-size: 17px; }
+    .study-plan-day summary { gap: 8px; }
+    .day-focus { font-size: 14px; }
     #planHint { white-space: normal; overflow-wrap: anywhere; }
     #planTask { padding-block: 12px; }
     .quick-tools button { padding: 15px; border-radius: 14px; }
@@ -212,6 +255,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
     #studyNotice { width: max-content; max-width: 90vw; }
 }
 @media (max-width: 390px) {
+    .quiz-question { scroll-margin-top: 104px; }
+    #questionSteps button { width: 30px; }
     .dashboard { padding: 12px; }
     .hero h2 { font-size: 20px; }
     .quick-tools button { padding: 12px; }

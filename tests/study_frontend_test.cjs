@@ -33,7 +33,7 @@ const document = {
 const context = vm.createContext({ document });
 const run = code => vm.runInContext(code, context, {timeout: 1500});
 const source = fs.readFileSync("frontend/script.js", "utf8");
-for (const file of ["study", "review", "plan"]) run(fs.readFileSync("frontend/" + file + ".js", "utf8"));
+for (const file of ["study", "review", "plan", "practice"]) run(fs.readFileSync("frontend/" + file + ".js", "utf8"));
 run("let currentLanguage = 'en'; const translations = {en: {}, zh: {}};");
 run(source.slice(source.indexOf("for (const [key, [en, zh]]"), source.lastIndexOf("applyLanguage(currentLanguage);")));
 run(source.slice(source.indexOf("function appendMath"), source.indexOf("function rememberSuccessfulTurn")));
@@ -84,3 +84,37 @@ assert.match(elements.get("planHint").textContent, /Division/);
 run("currentStudyPlan.completed.push('2-0'); updatePlanProgress();");
 assert.equal(elements.get("nextTask").hidden, true);
 console.log("PASS plan progress and next unfinished day");
+
+run(`
+    reviewFailed = true;
+    byId("recall").value = "offline attempt";
+    renderReview();
+`);
+assert.equal(elements.get("reviewWarning").hidden, false);
+assert.equal(elements.get("recall").value, "offline attempt");
+console.log("PASS network errors keep the current review draft");
+
+const storage = new Map();
+context.sessionStorage = {
+    setItem: (key, value) => storage.set(key, value),
+    getItem: key => storage.get(key),
+    removeItem: key => storage.delete(key)
+};
+run(source.slice(source.indexOf("function getSelectedQuizAnswers"), source.indexOf("function appendResultDetail")));
+run(`
+    const currentQuiz = {quiz_id: "attempt", questions: [{question: "Private question"}, {}, {}]};
+    const quizQuestionList = {
+        querySelector: selector => selector.includes("-0") ? {value: "0"} : selector.includes("-2") ? {value: "3"} : null,
+        children: [true, false, true].map(checked => ({querySelector: () => checked}))
+    };
+    const quizQuestionsState = {hidden: true};
+    rememberAnswers();
+`);
+assert.deepEqual(JSON.parse(storage.get("studyQuiz")), {id: "attempt", choices: [0, null, 3]});
+assert.equal(run("firstUnanswered()"), 1);
+run("saveTabValue(quizDraftKey, null)");
+assert.equal(storage.size, 0);
+context.sessionStorage = null;
+run("rememberAnswers()");
+assert.equal(run("readTabValue(quizDraftKey)"), null);
+console.log("PASS quiz recovery data, unanswered navigation and unavailable storage");

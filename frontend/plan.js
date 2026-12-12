@@ -14,6 +14,12 @@ function updatePlanProgress() {
     }
     const total = plan.plan.days.reduce((sum, day) => sum + day.tasks.length, 0);
     const done = plan.completed.length;
+    for (const day of byId("studyPlanDayList").children) {
+        const count = day.querySelectorAll("input:checked").length;
+        const totalTasks = day.querySelectorAll("input").length;
+        day.querySelector(".day-count").textContent = count + "/" + totalTasks;
+        day.classList.toggle("completed", count === totalTasks);
+    }
     const next = plan.plan.days.find(day =>
         day.tasks.some((task, index) => !plan.completed.includes(day.day + "-" + index)));
     title.textContent = plan.plan.title;
@@ -44,6 +50,11 @@ function taskCheckbox(day, index, task) {
             plan.completed = result.completed;
             boxes.forEach(box => { box.checked = plan.completed.includes(box.value); });
             updatePlanProgress();
+            const daySection = input.closest("details");
+            if (done && !daySection.querySelector("input:not(:checked)")) {
+                const next = studyPlanDayList.querySelector("input:not(:checked)");
+                if (next) next.closest("details").open = true;
+            }
         } catch (error) {
             input.checked = !done;
             notifyStudy(studyError(error));
@@ -79,6 +90,7 @@ function resumeSavedPlan() {
 function jumpToTask() {
     const task = studyPlanDayList.querySelector("input:not(:checked)");
     if (task) {
+        task.closest("details").open = true;
         task.scrollIntoView({block: "center"});
         task.focus({preventScroll: true});
     }

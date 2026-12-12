@@ -6,8 +6,19 @@ const studyLabels = {
     startTimer: ["Start timer", "开始专注"], pauseTimer: ["Pause timer", "暂停计时"],
     resetTimer: ["Reset timer", "重置计时"], timerDone: ["Session complete. Take a break!", "专注结束，休息一下吧！"],
     homeTitle: ["What shall we learn today?", "今天想学点什么？"],
-    homeSubtitle: ["Ask a question, explore a topic, or pick up where you left off.", "从一个问题开始，或继续上次的学习。"],
-    homePrompt: ["Ask your AI tutor a question…", "输入问题，向 AI 学习助手提问…"],
+    homeSubtitle: ["Enter a topic, then ask or choose a tool below.", "输入学习主题，直接提问或选择下方工具。"],
+    homePrompt: ["Ask a question or enter a topic…", "输入问题或知识点…"],
+    withTopic: ["Use this topic", "用这个主题开始"],
+    showMore: ["Show more cards", "显示更多卡片"],
+    newChat: ["New chat", "新对话"],
+    clearChat: ["Start a fresh chat? Saved journal entries will stay.", "结束当前对话并清空上下文？已保存的学习记录会保留。"],
+    resumeQuiz: ["Continue quiz", "继续测验"], retryMissed: ["Retry missed questions", "只练错题"],
+    resumeFailed: ["Could not restore the quiz. Check the server and reload.", "暂时无法恢复测验，请检查服务后刷新页面。"],
+    exitQuiz: ["Exit quiz", "退出测验"], discardQuiz: ["Discard this attempt and return to setup?", "放弃本次作答，返回测验设置吗？"],
+    answered: ["Answered", "已答"], unanswered: ["Unanswered", "未答"],
+    reviewOffline: ["Could not refresh. Showing your last loaded cards.", "刷新失败，已保留当前卡片和草稿。"],
+    documentSyncError: ["Could not refresh materials. Reopen this view to retry.", "资料列表刷新失败，请重新进入学习资料重试。"],
+    documentPending: ["Preparing materials…", "正在处理资料…"],
     quick: ["Quick start", "快速开始"], explainHint: ["Break down a concept", "拆解难懂的知识点"],
     quizHint: ["Test your understanding", "用 5 道题检验掌握程度"],
     planHint: ["Plan 7 or 30 days", "制定 7 天或 30 天计划"], docsHint: ["Ask about your notes", "上传资料，带着问题读"],
@@ -55,6 +66,31 @@ function byId(id) {
     return document.getElementById(id);
 }
 
+function readTabValue(key) {
+    try {
+        return JSON.parse(sessionStorage.getItem(key));
+    } catch {
+        return null;
+    }
+}
+
+function saveTabValue(key, value) {
+    try {
+        if (value === null) sessionStorage.removeItem(key);
+        else sessionStorage.setItem(key, JSON.stringify(value));
+    } catch {
+        // A private tab can still use the current page without restoring it.
+    }
+}
+
+async function checkGeneration(response, fallback) {
+    if (response.ok) return;
+    const data = await response.json().catch(() => ({}));
+    const error = new Error("Generation failed");
+    error.translationKey = errorTranslationKeyByCode[data.detail] || fallback;
+    throw error;
+}
+
 function studyElement(tag, className, text = "") {
     const node = document.createElement(tag);
     node.className = className;
@@ -95,7 +131,12 @@ function studyError(error) {
     return ["stale", "duplicate"].includes(error.message) ? error.message : "error";
 }
 
-function openTopic(view, topic) {
+function openTopic(view, topic, useExample = true) {
+    if ((view === "quiz" && loadingQuiz) || (view === "study-plan" && (planLoading || isGeneratingStudyPlan)) ||
+        (view === "documents" && isAskingDocuments)) {
+        notifyStudy("busy");
+        return;
+    }
     if (view === "quiz" && currentQuiz && !quizQuestionsState.hidden) {
         setActiveView("quiz");
         notifyStudy("activeQuiz");
@@ -106,19 +147,30 @@ function openTopic(view, topic) {
         notifyStudy("busy");
         return;
     }
-    const input = {quiz: quizTopic, explain: explainTopic, chat: messageInput}[view];
+    const input = {quiz: quizTopic, explain: explainTopic, chat: messageInput,
+        "study-plan": studyPlanGoal, documents: documentQuestion}[view];
     if (view === "quiz" && currentQuiz) resetQuiz();
+    if (view === "study-plan" && currentStudyPlan) resetStudyPlan();
     if (input.value.trim() && input.value !== topic && !confirm(studyText("discardDraft"))) return;
     input.value = topic;
     if (view === "explain") {
-        selectExplainStyle("example");
+        if (useExample) selectExplainStyle("example");
         explainResult.hidden = true;
+        clearExplainMessage();
+    } else if (view === "documents") {
+        clearDocumentAnswer();
+        clearDocumentAskMessage();
+    } else if (view === "quiz") {
+        clearQuizMessage(quizSetupMessage);
+    } else if (view === "study-plan") {
+        clearStudyPlanMessage();
     }
     setActiveView(view);
     if (view === "chat") {
         resizeMessageInput();
         sendMessage();
     }
+    return true;
 }
 
 function addStudyActions(container, question, answer, source) {
@@ -188,6 +240,11 @@ function updateStudyLanguage() {
     renderRecent();
     updatePlanProgress();
     renderReview();
+    updateQuickTitle();
+}
+
+function updateQuickTitle() {
+    document.querySelector(".dash-title").textContent = studyText(byId("homeInput").value.trim() ? "withTopic" : "quick");
 }
 
 function setupTimer() {
@@ -230,8 +287,24 @@ function initializeStudy() {
         event.currentTarget.setAttribute("aria-expanded", !collapsed);
     };
     document.querySelectorAll("[data-open]").forEach(button => {
-        button.onclick = () => setActiveView(button.dataset.open);
+        button.onclick = () => {
+            const input = byId("homeInput");
+            const view = button.dataset.open;
+            if (button.closest(".quick-tools") && input.value.trim()) {
+                if (openTopic(view, input.value.trim(), false)) input.value = "";
+            } else setActiveView(view);
+        };
     });
+    byId("homeInput").oninput = updateQuickTitle;
+    byId("newChat").onclick = () => {
+        if (isSending) return notifyStudy("busy");
+        if (!confirm(studyText("clearChat"))) return;
+        messageList.replaceChildren();
+        conversationHistory.length = 0;
+        welcomeSection.hidden = false;
+        byId("newChat").hidden = true;
+        messageInput.focus();
+    };
     document.querySelectorAll(".suggestion-card").forEach((card, i) => {
         card.onclick = () => setActiveView(["explain", "quiz", "study-plan", "documents"][i]);
     });
@@ -245,6 +318,7 @@ function initializeStudy() {
         }
     };
     setupTimer();
+    setupPractice();
     setupReview();
     setupPlan();
     loadRecent();

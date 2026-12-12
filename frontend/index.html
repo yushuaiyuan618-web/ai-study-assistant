@@ -98,6 +98,7 @@
                 </div>
 
                 <div class="header-actions">
+                    <button type="button" id="newChat" class="text-link" data-i18n="newChat" hidden></button>
                     <span class="today"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4m8-4v4M3 10h18"/></svg><time id="today"></time></span>
                     <label class="visually-hidden" for="mobileViewSelect" data-i18n="mobileNavigationLabel">
                         Choose mode
@@ -128,10 +129,10 @@
                 <div class="dashboard">
                     <div class="hero">
                         <h2 data-i18n="homeTitle"></h2>
-                        <p data-i18n="homeSubtitle"></p>
+                        <p id="homeSubtitle" data-i18n="homeSubtitle"></p>
                         <form id="homeForm">
                             <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9M19 2v6m-3-3h6"/></svg>
-                            <input id="homeInput" type="text" required data-i18n-placeholder="homePrompt" data-i18n-aria-label="inputLabel">
+                            <input id="homeInput" type="text" required maxlength="2000" data-i18n-placeholder="homePrompt" data-i18n-aria-label="inputLabel">
                             <button data-i18n-aria-label="send"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
                         </form>
                     </div>
@@ -157,6 +158,10 @@
                     <div class="dash-columns">
                         <section class="dash-panel">
                             <header><h2 data-i18n="todayTasks"></h2></header>
+                            <button class="task-row" id="quizTask" hidden>
+                                <span class="task-icon amber"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg></span>
+                                <span><strong data-i18n="resumeQuiz"></strong><small id="quizHint"></small></span>
+                            </button>
                             <button class="task-row" id="reviewTask" data-open="review">
                                 <span class="task-icon violet"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6m2-2v5l3 2"/></svg></span>
                                 <span><strong data-i18n="review"></strong><small id="reviewHint"></small></span>
@@ -178,9 +183,11 @@
                 <div class="review-wrap">
                     <header class="study-row"><h2 data-i18n="review"></h2><button class="secondary" id="createCard" data-i18n="createCard"></button></header>
                     <p class="muted" data-i18n="reviewIntro"></p>
+                    <p id="reviewWarning" class="muted" role="status" hidden><span data-i18n="reviewOffline"></span> <button id="refreshReview" class="text-link" data-i18n="retry"></button></p>
                     <div id="practice"></div>
                     <header class="study-row"><h3 id="deckTitle"></h3><input type="search" id="cardSearch" data-i18n-placeholder="findCard" data-i18n-aria-label="findCard"></header>
                     <div id="deck"></div>
+                    <button id="moreCards" type="button" class="secondary" data-i18n="showMore" hidden></button>
                 </div>
             </section>
             <dialog id="cardDialog" aria-labelledby="cardTitle">
@@ -352,7 +359,10 @@
 
                     <div class="quiz-questions-state" id="quizQuestionsState" hidden>
                         <header class="quiz-run-header">
-                            <h2 data-i18n="quizQuestionsTitle">Quiz</h2>
+                            <div class="study-row">
+                                <h2 id="quizMode" data-i18n="quizQuestionsTitle">Quiz</h2>
+                                <button id="exitQuiz" class="text-link" type="button" data-i18n="exitQuiz"></button>
+                            </div>
                             <p class="quiz-meta">
                                 <span id="quizTopicDisplay"></span>
                                 <span aria-hidden="true">·</span>
@@ -361,6 +371,10 @@
                         </header>
 
                         <form id="quizAnswerForm" aria-busy="false">
+                            <div class="quiz-tracker">
+                                <span id="answeredCount" role="status"></span>
+                                <div id="questionSteps"></div>
+                            </div>
                             <div class="quiz-question-list" id="quizQuestionList"></div>
                             <p class="quiz-message" id="quizAnswerMessage" aria-live="polite" hidden></p>
                             <button class="quiz-submit-button" type="submit" data-i18n="quizSubmit">
@@ -556,6 +570,7 @@
                     </form>
 
                     <p class="document-message" id="documentMessage" aria-live="polite" hidden></p>
+                    <p class="muted" id="documentSync" role="status" hidden></p>
 
                     <p class="document-empty-state" id="documentEmptyState" data-i18n="documentEmptyState">
                         No documents uploaded yet. Upload a file to start asking questions.
@@ -566,7 +581,7 @@
                         <div class="document-list" id="documentList"></div>
                     </section>
 
-                    <section class="document-ask-section" aria-labelledby="documentAskTitle">
+                    <section class="document-ask-section" id="documentAskSection" aria-labelledby="documentAskTitle" hidden>
                         <header class="document-ask-header">
                             <h3 id="documentAskTitle" data-i18n="documentAskTitle">Ask Your Materials</h3>
                             <p data-i18n="documentAskDescription">
@@ -580,6 +595,7 @@
                             </label>
                             <textarea
                                 id="documentQuestion"
+                                maxlength="2000"
                                 name="question"
                                 rows="3"
                                 placeholder="Ask a question about your documents..."
@@ -743,6 +759,7 @@
     <script src="study.js"></script>
     <script src="review.js"></script>
     <script src="plan.js"></script>
+    <script src="practice.js"></script>
     <script src="script.js"></script>
 </body>
 </html>

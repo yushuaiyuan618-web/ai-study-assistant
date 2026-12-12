@@ -5,6 +5,8 @@ let editingCard = null;
 let reviewFailed = false;
 let ratingPending = false;
 let feedback = null;
+const deckPageSize = 20;
+let deckLimit = deckPageSize;
 
 function dueCards() {
     return reviewCards.filter(card => card.due <= Date.now() / 1000);
@@ -17,8 +19,8 @@ async function loadCards() {
         if (version !== reviewVersion) return;
         reviewCards = cards;
         reviewFailed = false;
-        if (activeCard && !cards.some(card => card.id === activeCard.id && card.revision === activeCard.revision)) {
-            activeCard = null;
+        if (activeCard) {
+            activeCard = cards.find(card => card.id === activeCard.id && card.revision === activeCard.revision);
         }
     } catch {
         if (version !== reviewVersion) return;
@@ -43,7 +45,8 @@ function renderReview() {
     if (byId("reviewView").hidden) return;
     const practice = byId("practice");
     byId("deckTitle").textContent = studyText("deck", reviewCards.length);
-    if (reviewFailed) {
+    byId("reviewWarning").hidden = !reviewFailed || !reviewCards.length;
+    if (reviewFailed && !reviewCards.length) {
         practice.replaceChildren(studyElement("p", "", studyText("error")), studyButton("retry", loadCards));
         byId("deck").replaceChildren();
         return;
@@ -65,8 +68,13 @@ function renderDeck() {
     deck.replaceChildren();
     const search = byId("cardSearch").value.trim().toLowerCase();
     const labels = {rag: "documents", chat: "aiChat"};
+    byId("moreCards").hidden = true;
     for (const card of reviewCards) {
         if (search && ![card.question, card.answer].some(text => text.toLowerCase().includes(search))) continue;
+        if (deck.childElementCount >= deckLimit) {
+            byId("moreCards").hidden = false;
+            break;
+        }
         const row = studyElement("article", "study-row");
         const info = studyElement("div", "card-info");
         const date = card.due <= Date.now() / 1000 ? studyText("dueNow") : dueDate(card);
@@ -172,7 +180,12 @@ async function rateCard(card, grade) {
     ratingPending = true;
     renderReview();
     try {
-        await studyApi("cards/" + card.id + "/rate", "POST", {grade, revision: card.revision});
+        const result = await studyApi("cards/" + card.id + "/rate", "POST", {grade, revision: card.revision});
+        // Keep a successful rating even if the follow-up refresh fails.
+        card.due = result.due;
+        card.revision += 1;
+        card.interval_days = result.interval_days;
+        reviewCards.sort((a, b) => a.due - b.due);
         activeCard = null;
         await loadCards();
         byId("reviewView").scrollTop = 0;
@@ -222,10 +235,11 @@ async function saveCard(event) {
     }
 }
 
-function quizFollowUp(mistakes) {
+function quizFollowUp(mistakes, retryId) {
     const actions = byId("quizFollowUp");
     actions.replaceChildren();
     if (!mistakes.length) return;
+    if (retryId) actions.append(studyButton("retryMissed", () => resumeQuiz(retryId), "primary"));
     const save = studyButton("missed", async () => {
         save.disabled = true;
         try {
@@ -237,18 +251,26 @@ function quizFollowUp(mistakes) {
         } finally {
             save.disabled = false;
         }
-    }, "primary");
+    }, "secondary");
     save.removeAttribute("data-i18n");
     save.dataset.missed = mistakes.length;
     save.textContent = studyText("missed", mistakes.length);
-    actions.append(save, studyButton("review", () => setActiveView("review")));
+    actions.append(save, studyButton("review", () => setActiveView("review"), "text-link"));
 }
 
 function setupReview() {
+    byId("refreshReview").onclick = loadCards;
     byId("createCard").onclick = () => openCardEditor();
     byId("cancelCard").onclick = () => byId("cardDialog").close();
     byId("cardForm").onsubmit = saveCard;
-    byId("cardSearch").oninput = renderDeck;
+    byId("cardSearch").oninput = () => {
+        deckLimit = deckPageSize;
+        renderDeck();
+    };
+    byId("moreCards").onclick = () => {
+        deckLimit += deckPageSize;
+        renderDeck();
+    };
     loadCards();
     // Update due times without interrupting a typed recall attempt.
     setInterval(() => {

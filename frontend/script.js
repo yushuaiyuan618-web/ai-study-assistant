@@ -157,7 +157,7 @@ const translations = {
         studyPlanDailyGoal: "Goal",
         studyPlanNew: "Create New Plan",
         documentsViewTitle: "Study Materials",
-        documentsViewSubtitle: "Upload your notes or documents to prepare them for AI-powered learning.",
+        documentsViewSubtitle: "Materials remain available until you remove them or restart the server.",
         documentUploadTitle: "Upload Document",
         documentSupportedTypes: "Supported: PDF, TXT, MD",
         documentChooseFile: "Choose File",
@@ -181,7 +181,7 @@ const translations = {
         documentSize: "Size",
         documentPages: "Pages",
         documentCharacters: "Characters",
-        documentPreview: "Text Preview",
+        documentPreview: "Details and preview",
         documentChunks: "Chunks",
         documentAiStatus: "AI Status",
         documentReady: "Ready",
@@ -307,7 +307,7 @@ const translations = {
         studyPlanDailyGoal: "目标",
         studyPlanNew: "重新制定计划",
         documentsViewTitle: "学习资料",
-        documentsViewSubtitle: "上传你的笔记或资料，为后续 AI 学习功能做好准备。",
+        documentsViewSubtitle: "上传笔记后即可提问。刷新页面会保留资料，移除文件或重启服务后清除。",
         documentUploadTitle: "上传学习资料",
         documentSupportedTypes: "支持：PDF、TXT、MD",
         documentChooseFile: "选择文件",
@@ -331,7 +331,7 @@ const translations = {
         documentSize: "大小",
         documentPages: "页数",
         documentCharacters: "字符数",
-        documentPreview: "文本预览",
+        documentPreview: "详情与预览",
         documentChunks: "分块数",
         documentAiStatus: "AI 状态",
         documentReady: "已就绪",
@@ -404,7 +404,8 @@ const DOCUMENT_MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;
 const DOCUMENT_MAX_COUNT = 10;
 const SUPPORTED_DOCUMENT_EXTENSIONS = ["pdf", "txt", "md"];
 
-const savedLanguage = localStorage.getItem("studyAssistantLanguage");
+let savedLanguage;
+try { savedLanguage = localStorage.getItem("studyAssistantLanguage"); } catch { /* Storage is optional. */ }
 let currentLanguage = (savedLanguage || navigator.language).startsWith("zh") ? "zh" : "en";
 let isSending = false;
 let isExplaining = false;
@@ -459,7 +460,7 @@ function applyLanguage(language) {
         button.textContent = studyText("missed", button.dataset.missed);
     });
 
-    localStorage.setItem("studyAssistantLanguage", language);
+    try { localStorage.setItem("studyAssistantLanguage", language); } catch { /* Use in-memory language. */ }
 }
 
 function formatQuizQuestionNumber(number) {
@@ -469,6 +470,7 @@ function formatQuizQuestionNumber(number) {
 }
 
 function updateQuizLocalizedText() {
+    updateQuizProgress();
     document.querySelectorAll("[data-quiz-question-number]").forEach((element) => {
         element.textContent = formatQuizQuestionNumber(element.dataset.quizQuestionNumber);
     });
@@ -598,6 +600,7 @@ function setActiveView(view, entryId = null) {
 
     chatArea.hidden = !isChatView;
     chatInputArea.hidden = !isChatView;
+    byId("newChat").hidden = !isChatView || !messageList.childElementCount;
     explainView.hidden = !isExplainView;
     quizView.hidden = !isQuizView;
     studyPlanView.hidden = !isStudyPlanView;
@@ -626,6 +629,7 @@ function setActiveView(view, entryId = null) {
     } else if (isStudyPlanView && !currentStudyPlan) {
         studyPlanGoal.focus();
     } else if (isDocumentsView) {
+        syncDocuments();
         (uploadedDocuments.length ? documentQuestion : documentInput).focus();
     } else if (isJournalView) {
         loadJournal(entryId);
@@ -1007,6 +1011,7 @@ function displayUserMessage(message) {
     messageRow.appendChild(messageContent);
     messageList.appendChild(messageRow);
     welcomeSection.hidden = true;
+    byId("newChat").hidden = chatArea.hidden;
     scrollChatToBottom();
 }
 
@@ -1140,20 +1145,15 @@ async function requestExplanation() {
             })
         });
 
-        if (!response.ok) {
-            throw new Error("The explanation request failed.");
-        }
+        await checkGeneration(response, "explainError");
 
         const data = await response.json();
         displayExplainOutput(data.reply);
         addStudyActions(explainOutput, topic, data.reply, "explain");
         handleJournalStatus(data.journal_status);
-    } catch {
-        displayExplainOutput(
-            translations[currentLanguage].explainError,
-            "error",
-            "explainError"
-        );
+    } catch (error) {
+        const key = error.translationKey || "explainError";
+        displayExplainOutput(studyText(key), "error", key);
     } finally {
         setExplainingState(false);
         explainTopic.focus();
@@ -1201,6 +1201,7 @@ function setQuizGeneratingState(generating) {
 
 function setQuizSubmittingState(submitting) {
     isSubmittingQuiz = submitting;
+    byId("exitQuiz").disabled = submitting;
     quizSubmitButton.disabled = submitting;
     quizAnswerForm.setAttribute("aria-busy", submitting);
     quizQuestionList.querySelectorAll("input[type='radio']").forEach((input) => {
@@ -1250,6 +1251,7 @@ function renderQuizQuestions() {
                     label.classList.remove("selected");
                 });
                 optionLabel.classList.add("selected");
+                rememberAnswers();
                 clearQuizMessage(quizAnswerMessage);
             });
 
@@ -1276,7 +1278,7 @@ async function generateQuizRequest() {
         quizTopic.focus();
         return;
     }
-    if (isGeneratingQuiz) {
+    if (isGeneratingQuiz || loadingQuiz) {
         return;
     }
 
@@ -1298,9 +1300,7 @@ async function generateQuizRequest() {
             })
         });
 
-        if (!response.ok) {
-            throw new Error("The quiz generation request failed.");
-        }
+        await checkGeneration(response, "quizGenerateError");
 
         const data = await response.json();
         const hasValidShape =
@@ -1312,11 +1312,9 @@ async function generateQuizRequest() {
             throw new Error("The quiz response was incomplete.");
         }
 
-        currentQuiz = data;
-        clearQuizMessage(quizSetupMessage);
-        renderQuizQuestions();
-    } catch {
-        showQuizMessage(quizSetupMessage, "quizGenerateError", "error");
+        startQuiz(data);
+    } catch (error) {
+        showQuizMessage(quizSetupMessage, error.translationKey || "quizGenerateError", "error");
     } finally {
         setQuizGeneratingState(false);
         if (!currentQuiz) {
@@ -1330,14 +1328,12 @@ function getSelectedQuizAnswers() {
         return null;
     }
 
-    const answers = currentQuiz.questions.map((question, questionIndex) => {
+    return currentQuiz.questions.map((question, questionIndex) => {
         const selectedOption = quizQuestionList.querySelector(
             `input[name='quiz-question-${questionIndex}']:checked`
         );
         return selectedOption ? Number(selectedOption.value) : null;
     });
-
-    return answers.includes(null) ? null : answers;
 }
 
 function appendResultDetail(container, labelKey, value) {
@@ -1406,12 +1402,15 @@ function renderQuizResults(resultData) {
 
     quizQuestionsState.hidden = true;
     quizResultsState.hidden = false;
-    quizFollowUp(mistakes);
+    saveTabValue(quizDraftKey, null);
+    updateQuizProgress();
+    quizFollowUp(mistakes, resultData.retry_id);
     quizView.scrollTop = 0;
 }
 
 function returnToQuizSetup(messageKey = "", state = "") {
     currentQuiz = null;
+    updateQuizProgress();
     quizQuestionsState.hidden = true;
     quizResultsState.hidden = true;
     quizSetupState.hidden = false;
@@ -1439,8 +1438,10 @@ async function submitQuizAnswers() {
     }
 
     const answers = getSelectedQuizAnswers();
-    if (!answers) {
+    if (answers.includes(null)) {
         showQuizMessage(quizAnswerMessage, "quizIncomplete", "error");
+        focusQuestion(firstUnanswered());
+        notifyStudy("quizIncomplete");
         return;
     }
 
@@ -1467,7 +1468,7 @@ async function submitQuizAnswers() {
         }
 
         const data = await response.json();
-        if (data.results?.length !== 5 || data.total !== 5) {
+        if (data.results?.length !== answers.length || data.total !== answers.length) {
             throw new Error("The quiz result response was incomplete.");
         }
 
@@ -1475,6 +1476,7 @@ async function submitQuizAnswers() {
         renderQuizResults(data);
     } catch (error) {
         if (error.code === "quiz_not_found") {
+            saveTabValue(quizDraftKey, null);
             returnToQuizSetup("quizExpired", "error");
         } else {
             showQuizMessage(quizAnswerMessage, "quizSubmitError", "error");
@@ -1556,9 +1558,10 @@ function renderStudyPlan() {
     updateStudyPlanLocalizedText();
 
     plan.days.forEach((studyDay) => {
-        const daySection = document.createElement("section");
-        const dayNumber = document.createElement("h3");
-        const focus = document.createElement("h4");
+        const daySection = document.createElement("details");
+        const summary = document.createElement("summary");
+        const dayNumber = studyElement("span", "day-number");
+        const focus = studyElement("strong", "day-focus");
         const tasksLabel = document.createElement("p");
         const taskList = document.createElement("ul");
 
@@ -1576,7 +1579,8 @@ function renderStudyPlan() {
             taskList.appendChild(taskItem);
         });
 
-        daySection.append(dayNumber, focus, tasksLabel, taskList);
+        summary.append(dayNumber, focus, studyElement("span", "day-count"));
+        daySection.append(summary, tasksLabel, taskList);
         const estimatedTime = appendStudyPlanDetail(
             daySection,
             "studyPlanEstimatedTime",
@@ -1595,6 +1599,8 @@ function renderStudyPlan() {
     studyPlanResultState.hidden = false;
     studyPlanView.scrollTop = 0;
     updatePlanProgress();
+    const firstTask = studyPlanDayList.querySelector("input:not(:checked)");
+    if (firstTask) firstTask.closest("details").open = true;
 }
 
 async function generateStudyPlanRequest() {
@@ -1639,9 +1645,7 @@ async function generateStudyPlanRequest() {
             })
         });
 
-        if (!response.ok) {
-            throw new Error("The study plan request failed.");
-        }
+        await checkGeneration(response, "studyPlanError");
 
         const data = await response.json();
         const hasValidShape =
@@ -1666,8 +1670,8 @@ async function generateStudyPlanRequest() {
         await storePlan();
         clearStudyPlanMessage();
         renderStudyPlan();
-    } catch {
-        showStudyPlanMessage("studyPlanError", "error");
+    } catch (error) {
+        showStudyPlanMessage(error.translationKey || "studyPlanError", "error");
     } finally {
         setStudyPlanGeneratingState(false);
         if (!currentStudyPlan) {
@@ -1711,6 +1715,54 @@ function updateDocumentEmptyState() {
     const hasDocuments = uploadedDocuments.length > 0;
     documentEmptyState.hidden = hasDocuments;
     documentListSection.hidden = !hasDocuments;
+    byId("documentAskSection").hidden = !hasDocuments;
+}
+
+let documentSyncVersion = 0;
+let documentSyncTimer;
+
+function saveDocumentSelection() {
+    const unchecked = uploadedDocuments.filter(item => !selectedDocumentIds.has(item.document_id));
+    saveTabValue("uncheckedDocuments", unchecked.map(item => item.document_id));
+}
+
+async function syncDocuments() {
+    clearTimeout(documentSyncTimer);
+    if (documentsView.hidden || isUploadingDocument || isAskingDocuments) return;
+    const version = ++documentSyncVersion;
+    const message = byId("documentSync");
+    message.hidden = true;
+    try {
+        const response = await fetch("/api/documents");
+        if (!response.ok) throw new Error();
+        const {items, pending} = await response.json();
+        if (version !== documentSyncVersion || isAskingDocuments) return;
+        const ids = new Set(items.map(item => item.document_id));
+        const unchecked = new Set(readTabValue("uncheckedDocuments") || []);
+        for (const item of [...uploadedDocuments]) {
+            if (!ids.has(item.document_id)) {
+                uploadedDocuments.splice(uploadedDocuments.indexOf(item), 1);
+                selectedDocumentIds.delete(item.document_id);
+                documentList.querySelector('[data-document-id="' + item.document_id + '"]')?.remove();
+                clearDocumentAnswer();
+            }
+        }
+        for (const item of items) {
+            if (uploadedDocuments.some(existing => existing.document_id === item.document_id)) continue;
+            uploadedDocuments.push(item);
+            if (!unchecked.has(item.document_id)) selectedDocumentIds.add(item.document_id);
+            renderDocument(item);
+        }
+        updateDocumentEmptyState();
+        if (!pending) return;
+        documentSyncTimer = setTimeout(syncDocuments, 2000);
+        message.dataset.i18n = "documentPending";
+    } catch {
+        if (version !== documentSyncVersion) return;
+        message.dataset.i18n = "documentSyncError";
+    }
+    message.textContent = studyText(message.dataset.i18n);
+    message.hidden = false;
 }
 
 function setDocumentUploadingState(uploading) {
@@ -1807,7 +1859,8 @@ async function askDocumentQuestion() {
         showDocumentAskMessage("documentSelectionRequired", "error");
         return;
     }
-    if (isAskingDocuments) {
+    if (isAskingDocuments || isUploadingDocument) {
+        notifyStudy("busy");
         return;
     }
 
@@ -1864,7 +1917,9 @@ async function askDocumentQuestion() {
         showDocumentAskMessage(errorTranslationKey, "error");
     } finally {
         setDocumentAskingState(false);
-        documentQuestion.focus();
+        if (errorTranslationKey === "documentNotFound" || !byId("documentSync").hidden) syncDocuments();
+        if (documentAnswer.hidden) documentQuestion.focus();
+        else documentAnswer.scrollIntoView({block: "start"});
     }
 }
 
@@ -1925,7 +1980,7 @@ async function removeDocumentRequest(documentData, documentCard, removeButton) {
             { method: "DELETE" }
         );
 
-        if (!response.ok) {
+        if (!response.ok && response.status !== 404) {
             const errorData = await response.json().catch(() => ({}));
             errorTranslationKey =
                 documentErrorTranslationKeyByCode[errorData.detail] ||
@@ -1940,6 +1995,7 @@ async function removeDocumentRequest(documentData, documentCard, removeButton) {
             uploadedDocuments.splice(documentIndex, 1);
         }
         selectedDocumentIds.delete(documentData.document_id);
+        saveDocumentSelection();
         documentCard.remove();
         updateDocumentEmptyState();
         clearDocumentAnswer();
@@ -1964,7 +2020,8 @@ function renderDocument(documentData) {
     const selectText = document.createElement("span");
     const removeButton = document.createElement("button");
     const metadata = document.createElement("dl");
-    const previewHeading = document.createElement("h5");
+    const details = document.createElement("details");
+    const previewHeading = document.createElement("summary");
     const preview = document.createElement("pre");
 
     documentCard.className = "document-item";
@@ -1988,6 +2045,7 @@ function renderDocument(documentData) {
         } else {
             selectedDocumentIds.delete(documentData.document_id);
         }
+        saveDocumentSelection();
         clearDocumentAnswer();
         clearDocumentAskMessage();
     });
@@ -2024,13 +2082,15 @@ function renderDocument(documentData) {
     preview.className = "document-preview";
     preview.textContent = documentData.preview;
 
-    documentCard.append(header, metadata, previewHeading, preview);
+    details.append(previewHeading, metadata, preview);
+    documentCard.append(header, details);
     documentList.appendChild(documentCard);
     updateDocumentEmptyState();
 }
 
 async function uploadDocumentRequest() {
-    if (isUploadingDocument) {
+    if (isUploadingDocument || isAskingDocuments) {
+        notifyStudy("busy");
         return;
     }
 
@@ -2044,6 +2104,7 @@ async function uploadDocumentRequest() {
 
     const formData = new FormData();
     formData.append("file", file);
+    documentSyncVersion += 1;
     setDocumentUploadingState(true);
     clearDocumentMessage();
     let errorTranslationKey = "documentProcessingError";
@@ -2083,12 +2144,16 @@ async function uploadDocumentRequest() {
         selectedDocumentIds.add(data.document_id);
         renderDocument(data);
         documentInput.value = "";
+        clearDocumentAnswer();
+        clearDocumentAskMessage();
         clearDocumentMessage();
     } catch {
         showDocumentMessage(errorTranslationKey, "error");
     } finally {
         setDocumentUploadingState(false);
-        documentInput.focus();
+        syncDocuments();
+        if (documentInput.files.length) documentInput.focus();
+        else documentQuestion.focus();
     }
 }
 
