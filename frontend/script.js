@@ -185,6 +185,8 @@ const translations = {
         documentChunks: "Chunks",
         documentAiStatus: "AI Status",
         documentReady: "Ready",
+        documentKeywordOnly: "Keyword search only · re-upload after installing BGE-M3",
+        documentBridge: "Related via “{term}” · round {hop}",
         documentSelect: "Use for questions",
         documentRemove: "Remove",
         documentRemoving: "Removing...",
@@ -335,6 +337,8 @@ const translations = {
         documentChunks: "分块数",
         documentAiStatus: "AI 状态",
         documentReady: "已就绪",
+        documentKeywordOnly: "仅关键词检索 · 安装 BGE-M3 后可重新上传",
+        documentBridge: "通过「{term}」关联 · 第 {hop} 轮",
         documentSelect: "用于提问",
         documentRemove: "移除",
         documentRemoving: "正在移除...",
@@ -549,6 +553,12 @@ function updateDocumentLocalizedText() {
         element.textContent = currentLanguage === "zh"
             ? translations.zh.documentSourcePage.replace("{number}", number)
             : `${translations.en.documentSourcePage} ${number}`;
+    });
+
+    document.querySelectorAll("[data-source-bridge]").forEach((element) => {
+        element.textContent = translations[currentLanguage].documentBridge
+            .replace("{hop}", element.dataset.hop)
+            .replace("{term}", () => element.dataset.sourceBridge);
     });
 
     document.querySelectorAll("[data-source-chunk]").forEach((element) => {
@@ -1839,6 +1849,13 @@ function renderDocumentAnswer(answerData) {
         snippet.className = "document-source-snippet";
         snippet.textContent = source.snippet;
         sourceHeading.append(filename, separator, location);
+        if (source.hop > 0 && source.bridge) {
+            const bridge = document.createElement("span");
+            bridge.className = "source-bridge";
+            bridge.dataset.sourceBridge = source.bridge;
+            bridge.dataset.hop = String(source.hop + 1);
+            sourceHeading.append(bridge);
+        }
         sourceItem.append(sourceHeading, snippet);
         documentSourceList.appendChild(sourceItem);
     });
@@ -2076,8 +2093,8 @@ function renderDocument(documentData) {
     appendDocumentMetadata(metadata, "documentCharacters", documentData.text_length);
     appendDocumentMetadata(metadata, "documentChunks", documentData.chunk_count);
     const statusValue = appendDocumentMetadata(metadata, "documentAiStatus", "");
-    statusValue.dataset.i18n = "documentReady";
-    statusValue.textContent = translations[currentLanguage].documentReady;
+    statusValue.dataset.i18n = documentData.keyword_only ? "documentKeywordOnly" : "documentReady";
+    statusValue.textContent = translations[currentLanguage][statusValue.dataset.i18n];
 
     previewHeading.dataset.i18n = "documentPreview";
     previewHeading.textContent = translations[currentLanguage].documentPreview;

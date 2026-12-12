@@ -1,11 +1,15 @@
 import logging
 import os
-from dataclasses import dataclass
+import sqlite3
+from collections import Counter
+from dataclasses import dataclass, field
 from uuid import uuid4
 
 import numpy as np
 from semantic_text_splitter import MarkdownSplitter, TextSplitter
 
+from app.keyword_index import KeywordIndex, tokenize
+from app.sag2 import RagChunk, excerpt, search_sag2
 from app.ai_service import (
     AIConnectionError,
     AIModelNotFoundError,
@@ -33,29 +37,15 @@ _text_splitter = TextSplitter((MIN_CHUNK_SIZE, _BASE_CHUNK_SIZE))
 _markdown_splitter = MarkdownSplitter((MIN_CHUNK_SIZE, _BASE_CHUNK_SIZE))
 
 
-@dataclass(frozen=True)
-class RagChunk:
-    chunk_id: str
-    document_id: str
-    filename: str
-    text: str
-    chunk_index: int
-    page_number: int | None
-
-
 @dataclass
 class DocumentIndex:
     chunks: list[RagChunk]
-    embeddings: np.ndarray
+    embeddings: np.ndarray | None
     embedding_model: str
+    frequencies: Counter = field(default_factory=Counter)
 
 
-@dataclass(frozen=True)
-class RetrievedChunk:
-    chunk: RagChunk
-    score: float
-
-
+keywords = KeywordIndex()
 document_index_store: dict[str, DocumentIndex] = {}
 
 
@@ -221,12 +211,19 @@ def _embed_texts(texts):
 
 def index_document(document):
     chunks = _create_chunks(document)
-    embedding_matrix = _embed_texts([chunk.text for chunk in chunks])
-    document_index_store[document.document_id] = DocumentIndex(
-        chunks=chunks,
-        embeddings=embedding_matrix,
-        embedding_model=get_embedding_model_name(),
-    )
+    try:
+        embedding_matrix = _embed_texts([chunk.text for chunk in chunks])
+    except EmbeddingModelNotFoundError:
+        logger.warning("Embedding model missing. Using BM25 until re-upload.")
+        embedding_matrix = None
+    try:
+        with keywords.lock:
+            frequencies = keywords.replace(document.document_id, chunks)
+            document_index_store[document.document_id] = DocumentIndex(
+                chunks, embedding_matrix, get_embedding_model_name(), frequencies,
+            )
+    except sqlite3.Error as error:
+        raise DocumentIndexingError() from error
     return len(chunks)
 
 
@@ -235,7 +232,9 @@ def get_document_index(document_id):
 
 
 def remove_document_index(document_id):
-    document_index_store.pop(document_id, None)
+    with keywords.lock:
+        keywords.replace(document_id, [])
+        document_index_store.pop(document_id, None)
 
 
 def _embed_question(question):
@@ -259,71 +258,44 @@ def _embed_question(question):
         raise RetrievalError() from error
 
 
-def _select_diverse_chunks(candidates, top_k):
-    selected = []
-    deferred_neighbors = []
-
-    for candidate in candidates:
-        is_neighbor = any(
-            selected_chunk.chunk.document_id == candidate.chunk.document_id
-            and abs(selected_chunk.chunk.chunk_index - candidate.chunk.chunk_index) <= 1
-            for selected_chunk in selected
-        )
-
-        if is_neighbor:
-            deferred_neighbors.append(candidate)
+def _dense_ranking(question, indexes):
+    model = get_embedding_model_name()
+    ready = [doc for doc in indexes if doc.embeddings is not None and doc.embedding_model == model]
+    if not ready:
+        return []
+    query = _embed_question(question)
+    scores = {}
+    for doc in ready:
+        if doc.embeddings.shape[1] != query.size:
             continue
-
-        selected.append(candidate)
-        if len(selected) == top_k:
-            return selected
-
-    for candidate in deferred_neighbors:
-        selected.append(candidate)
-        if len(selected) == top_k:
-            break
-
-    return selected
+        for chunk, score in zip(doc.chunks, doc.embeddings @ query):
+            if score >= MIN_RELEVANCE_SCORE:
+                scores[chunk.chunk_id] = float(score)
+    return sorted(scores, key=scores.get, reverse=True)
 
 
 def retrieve_chunks(question, document_ids):
-    unique_document_ids = list(dict.fromkeys(document_ids))
-    indexes = []
-    embedding_model = get_embedding_model_name()
-
-    for document_id in unique_document_ids:
-        document_index = get_document_index(document_id)
-        if (
-            document_index is None
-            or document_index.embedding_model != embedding_model
-        ):
-            raise DocumentNotIndexedError()
-        indexes.append(document_index)
-
-    query_embedding = _embed_question(question)
-    candidates = []
-
+    ids = list(dict.fromkeys(document_ids))
+    indexes = [get_document_index(key) for key in ids]
+    if None in indexes:
+        raise DocumentNotIndexedError()
     try:
-        for document_index in indexes:
-            scores = document_index.embeddings @ query_embedding
-            candidates.extend(
-                RetrievedChunk(chunk=chunk, score=float(score))
-                for chunk, score in zip(document_index.chunks, scores)
-            )
-    except (TypeError, ValueError) as error:
+        dense = _dense_ranking(question, indexes)
+    except (EmbeddingModelNotFoundError, EmbeddingRequestTimeoutError, RetrievalError):
+        logger.warning("Query embedding unavailable. Using lexical search.")
+        dense = []
+    try:
+        hits = search_sag2(question, indexes, keywords, dense, _configured_top_k())
+    except sqlite3.Error as error:
         raise RetrievalError() from error
-
-    candidates.sort(key=lambda item: item.score, reverse=True)
-    relevant_candidates = [
-        candidate
-        for candidate in candidates
-        if candidate.score >= MIN_RELEVANCE_SCORE
-    ]
-    return _select_diverse_chunks(relevant_candidates, _configured_top_k())
+    if any(get_document_index(key) is not doc for key, doc in zip(ids, indexes)):
+        raise DocumentNotIndexedError()
+    return hits
 
 
-def _build_source_context(retrieved_chunks):
+def _build_source_context(retrieved_chunks, question=""):
     source_sections = []
+    limit = min(CHUNK_SIZE, 2400 // max(1, len(retrieved_chunks)))
 
     for source_number, retrieved in enumerate(retrieved_chunks, start=1):
         chunk = retrieved.chunk
@@ -332,7 +304,13 @@ def _build_source_context(retrieved_chunks):
             if chunk.page_number is not None
             else f"Chunk: {chunk.chunk_index + 1}"
         )
-        safe_text = chunk.text.replace("[END UNTRUSTED SOURCE", "[END SOURCE TEXT")
+        text = chunk.text
+        if len(text) > limit:
+            terms = list(tokenize(question))
+            if retrieved.bridge:
+                terms.insert(0, retrieved.bridge)
+            text = excerpt(text, terms, limit)
+        safe_text = text.replace("[END UNTRUSTED SOURCE", "[END SOURCE TEXT")
         source_sections.append(
             f"[BEGIN UNTRUSTED SOURCE {source_number}]\n"
             f"Filename: {chunk.filename}\n"
@@ -344,34 +322,22 @@ def _build_source_context(retrieved_chunks):
     return "\n\n".join(source_sections)
 
 
-def _source_snippet(text):
-    snippet = " ".join(text.split())
-    if len(snippet) > SOURCE_SNIPPET_CHARACTERS:
-        return f"{snippet[: SOURCE_SNIPPET_CHARACTERS - 1]}…"
-    return snippet
-
-
-def _source_metadata(retrieved_chunks):
+def _source_metadata(retrieved_chunks, question):
     sources = []
-    seen_locations = set()
-
     for retrieved in retrieved_chunks:
         chunk = retrieved.chunk
-        location_key = (chunk.document_id, chunk.page_number)
-        if location_key in seen_locations:
-            continue
-
-        seen_locations.add(location_key)
-        sources.append(
-            {
-                "document_id": chunk.document_id,
-                "filename": chunk.filename,
-                "page_number": chunk.page_number,
-                "chunk_index": chunk.chunk_index,
-                "snippet": _source_snippet(chunk.text),
-            }
-        )
-
+        terms = list(tokenize(question))
+        if retrieved.bridge:
+            terms.insert(0, retrieved.bridge)
+        sources.append({
+            "document_id": chunk.document_id,
+            "filename": chunk.filename,
+            "page_number": chunk.page_number,
+            "chunk_index": chunk.chunk_index,
+            "snippet": excerpt(chunk.text, terms, SOURCE_SNIPPET_CHARACTERS),
+            "hop": retrieved.hop,
+            "bridge": retrieved.bridge,
+        })
     return sources
 
 
@@ -389,9 +355,9 @@ def answer_document_question(question, document_ids, language):
     if not retrieved_chunks:
         return {"reply": _insufficient_reply(language), "sources": []}
 
-    source_context = _build_source_context(retrieved_chunks)
+    source_context = _build_source_context(retrieved_chunks, question)
     reply = generate_document_answer(question, source_context, language)
     return {
         "reply": reply,
-        "sources": _source_metadata(retrieved_chunks),
+        "sources": _source_metadata(retrieved_chunks, question),
     }

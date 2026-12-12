@@ -44,7 +44,7 @@ This project explores practical AI in education beyond generic chat. It combines
 - **Quiz** — five AI-generated multiple-choice questions with Easy, Medium, or Hard difficulty, validated structure, deterministic Python scoring, and explanations.
 - **Study Plan** — personalized, validated 7-day or 30-day plans based on a goal, current level, and daily time budget.
 - **Documents** — local extraction and preview for PDF, UTF-8 TXT, and Markdown files.
-- **Local RAG** — multilingual embeddings, semantic retrieval, grounded answers, and source attribution over selected documents.
+- **Local RAG** — BGE-M3 and BM25 find evidence across selected documents. Follow the related names and identifiers in the source list.
 - **Learning Journal** — automatically saves successful Chat, Explain, and document Q&A in local SQLite. Search questions and answers, filter by date or star, and export all or matching records to PDF with English and Chinese support.
 - **Knowledge Engine** — extracts concepts and supported relationships from recorded Q&A in the background, organizes concepts by topic, and links them to journal entries.
 - **Knowledge Map** — explore each topic in Mind Map or Knowledge Graph view. Search concept names, aliases, and keywords, inspect definitions and relationships, and use zoom and pan to navigate.
@@ -57,7 +57,7 @@ The desktop configuration runs on the learner’s computer.
 
 - **Generation:** Ollama with `qwen3.5:4b`
 - **Embeddings:** Ollama with `bge-m3`
-- **Retrieval:** exact cosine similarity over normalized NumPy vectors
+- **Retrieval:** BGE-M3 cosine similarity, SQLite FTS5 BM25, and SAG2 multi-hop expansion
 - **Document processing:** local PDF/TXT/Markdown parsing
 
 No OpenAI, Claude, or Gemini API key is required. The OpenAI Python SDK is used only as an OpenAI-compatible client pointed at the loopback Ollama endpoint; it does not contact OpenAI in the default configuration. Model downloads, suitable hardware, electricity, and an internet connection for initial setup still have real-world costs.
@@ -79,7 +79,10 @@ flowchart LR
     RAG --> Split[Semantic chunking]
     Split --> BGE[Ollama<br/>BGE-M3 embeddings]
     BGE --> Index[In-memory NumPy index]
-    Index -->|top relevant chunks| RAG
+    Index --> RAG
+    Split --> Lexical[SQLite FTS5]
+    Lexical -->|BM25| RAG
+    RAG -->|SAG2 expansion| Lexical
     RAG -->|grounded context| AI
 
     API -->|successful learning answers| Journal[Learning Journal]
@@ -100,15 +103,11 @@ For a deeper explanation, see [Architecture](docs/ARCHITECTURE.md).
 
 ## RAG Pipeline
 
-**Indexing**
+The local edition pairs normalized BGE-M3 vectors with SQLite FTS5. Exact identifiers and Chinese character pairs can find a passage even when its cosine score is low. A local adaptation of [SAG2](https://github.com/Zleap-AI/SAG-Benchmark/tree/bb7f82751ba1576219f9d9ebd021128603d130c3/sag2) uses Qwen to judge evidence, then searches up to twice more for connections in the selected materials. For example, a project code can lead to a researcher's name and then to a third note about their university.
 
-`document → parse → semantic chunks → BGE-M3 embeddings → normalized in-memory NumPy vectors`
+The source list preserves the passage numbers given to the answer model. A badge identifies the search round and the term that connected a later passage. Check the original text when accuracy matters. Uploaded documents and both search indexes are temporary. The learning journal can retain excerpts from saved answers.
 
-**Question answering**
-
-`question → BGE-M3 embedding → cosine similarity → top relevant chunks → grounded prompt → Qwen3.5 → answer + sources`
-
-Only retrieved excerpts are sent to the generation model. If no chunk passes the relevance threshold, the API returns an insufficient-evidence response instead of answering from general model knowledge. Documents and their indexes exist only in memory and disappear when FastAPI restarts.
+Run `python tests/run_retrieval_live.py` with Ollama running for a five-question synthetic check. See the [retrieval design](docs/ARCHITECTURE.md#rag-pipeline) for model settings, failure modes and differences from upstream. The [browser edition](docs/DEPLOYMENT.md) uses a lightweight JavaScript BM25 search and two expansion rounds.
 
 ## Technology Stack
 
@@ -118,7 +117,7 @@ Only retrieved excerpts are sent to the generation model. If no chunk passes the
 | Backend / validation | Python, FastAPI, Pydantic |
 | Local generation | Ollama, Qwen3.5 4B |
 | Local embeddings | Ollama, BGE-M3 |
-| Retrieval | semantic-text-splitter, NumPy cosine similarity |
+| Retrieval | semantic-text-splitter, NumPy, SQLite FTS5, SAG2 adaptation |
 | Document parsing | pypdf, local UTF-8 text parsing |
 | Journal, knowledge, review and plan storage | SQLite via Python's `sqlite3` |
 | Journal PDF export | ReportLab and an embedded Noto Sans SC font |
@@ -133,6 +132,8 @@ app/
 ├── ai_service.py         # Ollama generation, embeddings, prompts, and AI errors
 ├── document_service.py   # Safe PDF/TXT/MD parsing and temporary documents
 ├── rag_service.py        # Chunking, indexing, retrieval, and source metadata
+├── keyword_index.py      # Temporary FTS5 index and bilingual tokenization
+├── sag2.py               # Rank fusion, contextual expansion and source diversity
 ├── journal_*.py          # Journal routes, storage, and PDF export
 ├── study_routes.py       # Review scheduling and plan progress
 └── knowledge_*.py        # Background extraction, storage, and read APIs
@@ -159,7 +160,7 @@ requirements.txt          # Direct Python runtime dependencies
 ### Prerequisites
 
 - Git
-- Python 3.12 recommended (the release candidate is tested with Python 3.12)
+- Python 3.12 recommended, with SQLite FTS5 enabled
 - [Ollama](https://ollama.com/download)
 
 The current Ollama model files are approximately 3.4 GB for Qwen3.5 4B and 1.2 GB for BGE-M3 before runtime overhead. Inference speed depends on the local CPU/GPU and available memory.
@@ -268,14 +269,14 @@ See [Open-Source Acknowledgements](docs/OPEN_SOURCE.md) for licenses and links.
 
 ## Current Limitations
 
-- Only the desktop edition requires Ollama and both models. Speed depends on the learner's hardware.
+- The desktop edition uses Ollama. Install BGE-M3 to enable multilingual vector search. Speed depends on the learner's hardware.
 - Refreshing clears chat context and recall drafts. The same tab can resume a timer, quiz and document selections when browser storage is available. FastAPI keeps up to 50 recent quiz sessions and 10 temporary documents in memory. Restarting it clears both. Cards, the current plan, journal and extracted knowledge stay in `data/learning_journal.sqlite3`.
 - PDF support extracts embedded text only; scanned/image-only PDFs require OCR, which is not included.
 - Uploads are limited to PDF, UTF-8 TXT, and Markdown, with at most 10 temporary documents of 10 MB each.
 - Retrieval uses an exact in-memory search and has not been benchmarked for production-scale corpora.
 - Knowledge extraction depends on the local model and can miss concepts or relationships. The map shows one topic at a time, up to 500 concepts and 2,000 relationships within that topic.
 - Generated learning content can still be incorrect and should be reviewed for high-stakes study.
-- The public edition uses browser storage, keyword-based document retrieval and links between questions and terms in their answers. It has no cross-device account sync.
+- The public edition uses browser storage, BM25 and lexical expansion and links between questions and terms in their answers. It has no cross-device account sync.
 
 ## Future Work
 

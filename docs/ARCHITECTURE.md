@@ -34,6 +34,7 @@ flowchart TB
         Routes <--> QuizStore
         DocumentService <--> DocumentStore
         RAGService <--> VectorStore
+        RAGService <--> FTS[(Temporary SQLite FTS5)]
         Routes --> Journal
         Routes --> KnowledgeAPI
         Journal <--> SQLite
@@ -135,6 +136,7 @@ flowchart LR
     Parse --> Store[(Parsed document in memory)]
     Parse --> Chunk[Semantic chunking]
     Chunk --> Embed[BGE-M3 batch embeddings]
+    Chunk --> Search[SQLite FTS5 transient index]
     Embed --> Normalize[float32 normalization]
     Normalize --> Index[(NumPy matrix in memory)]
 ```
@@ -162,25 +164,28 @@ document
   → local parsing
   → semantic splitting
   → 1,200-character bounded chunks with 180-character overlap
-  → BGE-M3 embeddings in batches of 16
-  → normalized float32 NumPy matrix
+  → BGE-M3 embeddings in batches of 16 → normalized float32 NumPy matrix
+  → normalized terms → in-memory SQLite FTS5 passages
 ```
 
 The splitter prefers semantic text or Markdown boundaries. Its configured base range uses a 400-character minimum target before overlap; short boundary fragments can still be smaller when the next unit would exceed the maximum.
 
 ### Retrieval
 
-```text
-question
-  → one BGE-M3 query embedding
-  → normalization
-  → exact matrix-vector cosine similarity
-  → relevance threshold 0.45
-  → top 4 chunks by default
-  → lightweight neighboring-chunk diversity
-```
+This implementation adapts [SAG2 by the Zleap Team](https://github.com/Zleap-AI/SAG-Benchmark/blob/bb7f82751ba1576219f9d9ebd021128603d130c3/sag2/scripts/sag2.py) under its [MIT license](SAG2-LICENSE.txt). The local version keeps vector search, uses SQLite's built-in BM25 and replaces the remote JEV call with a local structured judgment. It uses smaller candidate pools and bilingual tokenization suited to a laptop. It does not reproduce upstream benchmark scores.
 
-`RAG_TOP_K` can configure 1–8 results; invalid values fall back to 4. Exact NumPy search is deliberate: the application holds at most 10 temporary documents, so a vector database would add operational weight without a demonstrated need.
+1. BGE-M3 retrieves normalized vectors at cosine similarity ≥ 0.45. A separate FTS5 search handles Unicode words, Chinese character pairs and identifiers such as `ZX-418`. SQL filters by the selected document IDs on every round. SQLite computes BM25 statistics over the temporary table. Expansion statistics use only the selection.
+2. Reciprocal rank fusion adds 1 / (60 + rank) per list. The initial pool has 4–8 candidates. A local model scores the passages together from 0 to 3 for irrelevance, possible leads, intermediate facts and answers. Only IDs from that pool and integer grades in range are accepted.
+3. Up to two new seeds per round supply terms scored by confidence, log term frequency, inverse passage frequency and overlap with question terms in the same sentence. Interleave the BM25 lists for up to 16 terms, excluding seen passages. Retain two initial hits and carry prior seeds for contextual rescoring with at most four new passages. Stop on a direct answer without intermediate facts, exhausted leads or the round limit. If the first grades are all zero, the top two hits can still drive a search for a missing link.
+4. The adapted SAG2 greedy DPP diversifies results using TF-IDF similarity. Include parents of accepted hits within the source budget. Each source has a zero-based `hop` and an optional connecting `bridge`. Shared terms indicate retrieval paths and cannot prove that the facts are correct.
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `RAG_TOP_K` | 4 | Return 1–8 passages. Very small limits can truncate a chain. |
+| `RAG_MAX_HOPS` | 2 | Use 0, 1 or 2 expansion rounds after initial retrieval. |
+| `RAG_JUDGE_MODEL` | blank | Uses `AI_MODEL` locally. Set another installed Ollama model tag or `off` for single-round hybrid search without scoring. |
+
+The FTS5 table uses an in-memory SQLite connection protected by a thread lock. Deleting a document removes its indexed terms and vectors. If Ollama reports a missing embedding model, uploaded materials can still use BM25. Re-upload after installing the model to add vectors. An unavailable judge or malformed grades fall back to previously ranked results. Generation still requires the local chat model. Each judgment has a 20-second request timeout. The candidate excerpts and answer context each have a 2,400-character passage budget, so long or complex sources may lose detail.
 
 ### Grounded Generation
 
@@ -191,7 +196,7 @@ retrieved excerpts + source metadata + user question
   → concise answer + structured source metadata
 ```
 
-Only retrieved chunks are supplied to Qwen. When no chunk meets the relevance threshold, generation is skipped and the API returns an insufficient-evidence response. Source metadata includes the filename, a PDF page number when available (otherwise chunk position), and a short excerpt.
+Only retrieved chunks are supplied to Qwen. When no passage survives retrieval and selection, generation is skipped and the API returns an insufficient-evidence response. Source metadata includes the filename, a PDF page number when available (otherwise chunk position), and a short excerpt.
 
 ## Learning Journal and Knowledge Flow
 
@@ -214,7 +219,7 @@ The Knowledge Map reads stored topics and relationships through the knowledge AP
 | Preferred focus duration | Browser `localStorage` | Until cleared or changed |
 | Countdown deadline or paused seconds | Browser `sessionStorage` | Same tab until completion or reset |
 | Parsed documents | FastAPI process dictionary | Until deletion or restart |
-| Chunks and embeddings | FastAPI process dictionary | Until deletion or restart |
+| Chunks, embeddings and FTS5 index | Process memory and in-memory SQLite | Until deletion or restart |
 | Journal entries and auto-recording preference | Local SQLite | Across restarts |
 | Extraction jobs, topics, concepts, and relationship evidence | Local SQLite | Across restarts |
 | Knowledge Map search, collapse, and dragged positions | Browser memory | Until page refresh |

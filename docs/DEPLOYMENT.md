@@ -15,7 +15,7 @@ The [portfolio](https://yushuaiyuan618-web.github.io/personal-portfolio/) links 
 | Study views | Same nine views, countdown, review UI and bilingual controls |
 | Quiz | Five generated questions. Keys stay in the tab for self-assessment. Unsuitable for secure exams. |
 | Study plan | A seven-unit week or ten three-day learning units for a month |
-| Materials | [PDF.js](https://github.com/mozilla/pdf.js), UTF-8 TXT and Markdown. Ranked text matches use words and Chinese character pairs. Cross-language retrieval can miss relevant passages. |
+| Materials | [PDF.js](https://github.com/mozilla/pdf.js), UTF-8 TXT and Markdown. JavaScript BM25 ranks words, identifiers and Chinese character pairs. Up to two lexical expansions run in the tab without additional AI calls. Empty matches skip inference. This edition lacks desktop BGE-M3, SQLite FTS5 and Qwen evidence judgments. Cross-language retrieval can miss relevant passages. |
 | Knowledge map | Groups by learning mode and links questions to emphasized terms and explicit definitions. The desktop edition also extracts typed relationships with Ollama. |
 | PDF export | Browser-rendered image pages preserve Chinese text visually. Use desktop export for searchable text. |
 

@@ -356,7 +356,8 @@ def current_documents(response: Response):
         if index is None:
             pending += 1
             continue
-        items.append({**document_preview(document), "rag_ready": True, "chunk_count": len(index.chunks)})
+        items.append({**document_preview(document), "rag_ready": True,
+                      "chunk_count": len(index.chunks), "keyword_only": index.embeddings is None})
     return {"items": items, "pending": pending}
 
 
@@ -401,7 +402,9 @@ def prepare_document(filename, content_type, file_bytes):
         raise
 
     response = document_preview(document)
-    response.update({"rag_ready": True, "chunk_count": chunk_count})
+    index = get_document_index(document.document_id)
+    response.update({"rag_ready": True, "chunk_count": chunk_count,
+                     "keyword_only": index is not None and index.embeddings is None})
     return response
 
 

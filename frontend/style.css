@@ -1417,6 +1417,17 @@ button {
     overflow-wrap: anywhere;
 }
 
+.document-sources .source-bridge {
+    display: inline-block;
+    margin-inline-start: 0.6em;
+    padding: 2px 8px;
+    border-radius: 8px;
+    background: #eeebff;
+    color: #514399;
+    font-size: 12px;
+    max-width: 100%;
+}
+
 .document-source-snippet {
     margin-top: 3px !important;
     color: var(--text-muted);

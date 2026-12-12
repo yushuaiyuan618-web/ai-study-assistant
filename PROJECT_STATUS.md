@@ -1,7 +1,14 @@
 # AI Study Assistant - Project Status
 
 ## Current Stage
-Step 20 public browser AI edition on GitHub Pages
+Step 21 hybrid document retrieval and cross-document evidence
+
+## December 12, 2026 hybrid retrieval
+
+- Retained BGE-M3 and added temporary SQLite FTS5 BM25, reciprocal rank fusion and a local [SAG2 adaptation](docs/ARCHITECTURE.md#rag-pipeline). Local Qwen grades passages with context. No JEV account is needed. The source list preserves one entry per passage and shows the bridge term and search round.
+- On the five synthetic cases in `tests/run_retrieval_live.py`, the previous vector-only code recovered all required passages or correctly returned no hits on 4/5 questions. Hybrid retrieval passed 5/5. The three-document case improved from one required passage to all three in the top four. This is a regression check, not an accuracy estimate or a comparison against JEV.
+- On the test laptop, Qwen3.5 4B and BGE-M3 fit together on the GPU. A 9B quantized judge split across CPU and GPU and exceeded the 20-second timeout during cold loading. The judge defaults to the configured local chat model.
+- Verified 73 Python tests, five JavaScript suites, syntax and dependency checks. Edge checked a real local three-document answer and bilingual source badges. The static edition uses JavaScript BM25 and bounded lexical expansion. Browser tests used controlled cloud responses to verify prompt contents and unselected file isolation.
 
 ## December 12, 2026 web AI release
 

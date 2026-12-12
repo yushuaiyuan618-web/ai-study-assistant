@@ -5,7 +5,7 @@ async function webRoute(path, method, body, params) {
     if (path.startsWith("study/plan")) return planRequest(path.slice(6), method, body);
     if (path.startsWith("journal")) return journalRequest(path.slice(8), method, params, body);
     if (path.startsWith("knowledge/")) return knowledgeRequest(path.slice(10));
-    if (path === "documents/ask") return webAI.run(generate => answerMaterials(generate, body));
+    if (path === "documents/ask") return answerMaterials(body);
     if (path.startsWith("documents")) return documentRequest(path.slice(10), method, body);
     if (path === "quiz/generate") return webAI.run(generate => makeQuiz(generate, body));
     if (path.startsWith("quiz/")) return quizAction(path.slice(5), method, body);

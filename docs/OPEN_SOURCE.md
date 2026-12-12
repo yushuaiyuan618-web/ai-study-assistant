@@ -10,6 +10,7 @@ AI Study Assistant intentionally builds on mature open-source software and open 
 | Uvicorn | Local ASGI development server | BSD-3-Clause | [encode/uvicorn](https://github.com/encode/uvicorn) |
 | Ollama | Local model runtime and OpenAI-compatible endpoints | MIT | [ollama/ollama](https://github.com/ollama/ollama) |
 | Qwen3.5 4B | Local response and structured-data generation | Apache-2.0 | [Qwen/Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B) |
+| SAG2 | Adapted expansion, evidence selection and DPP diversity in `app/sag2.py` | [MIT, Zleap Team](SAG2-LICENSE.txt) | [Zleap-AI/SAG-Benchmark](https://github.com/Zleap-AI/SAG-Benchmark/blob/bb7f82751ba1576219f9d9ebd021128603d130c3/sag2/scripts/sag2.py) |
 | BGE-M3 | Multilingual document and query embeddings | MIT | [BAAI/bge-m3](https://huggingface.co/BAAI/bge-m3) |
 | OpenAI Python SDK | Compatibility client pointed only at local Ollama by default | Apache-2.0 | [openai/openai-python](https://github.com/openai/openai-python) |
 | pypdf | Embedded-text extraction from PDF files | BSD-3-Clause | [py-pdf/pypdf](https://github.com/py-pdf/pypdf) |

@@ -86,6 +86,23 @@ async function run() {
     assert.equal(result.sources[0].document_id, note.document_id);
     await a.call("documents/" + note.document_id, "DELETE");
     assert.equal((await a.call("documents")).items.length, 1);
+    const ids = [];
+    for (const text of ["天琴小组代号为 LX-810。", "LX-810 由孔星云负责。", "孔星云就读于新湖大学。"]) {
+        ids.push((await a.call("documents/upload", "POST", file(text))).document_id);
+    }
+    let requests = 0;
+    a.generate = messages => {
+        requests++;
+        assert.ok(messages[1].content.includes("新湖大学"));
+        assert.ok(!messages[1].content.includes("private"));
+        return "新湖大学 [3]";
+    };
+    const ask = question => a.call("documents/ask", "POST", {question, language: "zh", document_ids: ids});
+    const chain = await ask("天琴小组");
+    assert.deepEqual(chain.sources.map(source => source.hop), [0, 1, 2]);
+    assert.deepEqual(chain.sources.slice(1).map(source => source.bridge), ["LX-810", "孔星云"]);
+    assert.deepEqual((await ask("古希腊哲学")).sources, []);
+    assert.equal(requests, 1);
     console.log("PASS web AI workflows, isolated sessions, document selection, journal, graph and saved plan");
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });
