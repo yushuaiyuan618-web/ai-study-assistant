@@ -7,13 +7,15 @@ from shutil import copyfile, copytree
 WEB = Path(__file__).resolve().parent
 FRONTEND = WEB.parent / "frontend"
 OUTPUT = WEB.parent / "tmp" / "study"
-MODULES = ["browser", "inference", "lessons", "materials", "records", "requests"]
+MODULES = ["browser", "model-cache", "inference", "lessons", "materials", "sag2", "retrieval", "records", "requests"]
 
 
 def build():
     OUTPUT.mkdir(parents=True, exist_ok=True)
     page = (FRONTEND / "index.html").read_text(encoding="utf-8")
     controls = (WEB / "page.html").read_text(encoding="utf-8")
+    search = (WEB / "search.html").read_text(encoding="utf-8")
+    page = page.replace('<form class="document-ask-form"', search + '<form class="document-ask-form"')
     scripts = "".join(f'<script src="{name}.js"></script>\n    ' for name in MODULES)
     page = page.replace("</head>", '    <link rel="stylesheet" href="browser.css">\n</head>')
     page = page.replace('<p class="journal-capture-warning"', controls + '\n            <p class="journal-capture-warning"')

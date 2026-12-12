@@ -15,6 +15,14 @@
 #engineMessage { color:#a14026; }
 #closeEngine { border:0; border-radius:9px; background:var(--surface-muted); width:34px; height:34px; font-size:20px; }
 #examples { font-size:14px; }
+.search-mode { margin:14px 0; padding:14px 16px; border-radius:14px; border:1px solid var(--border); }
+.search-mode:has(input:checked) { background:#f6f5ff; border-color:#bdb5f4; }
+.search-mode label { display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; cursor:pointer; font-size:15px; }
+.search-mode input { width:18px; height:18px; margin:0; accent-color:var(--accent); }
+.search-mode label span { color:#514399; font-weight:600; font-size:13px; }
+.search-mode p, .search-mode output { margin:5px 0 0; color:var(--text-muted); line-height:1.55; font-size:13px; }
+.search-mode #deepProvider { color:#325e52; }
+.search-mode output:not([hidden]) { display:block; color:var(--accent); font-weight:600; }
 @media(max-width:720px) {
     .web-bar { gap:4px 10px; }
     #webProgress:not(:empty) { order:4; width:100%; }

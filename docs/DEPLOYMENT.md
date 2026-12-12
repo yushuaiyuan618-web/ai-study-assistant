@@ -1,12 +1,21 @@
 # AI Study Assistant - Deployment and Sharing
 
-## Current web edition · December 12, 2026
+## Current web edition · December 13, 2026
 
 The [portfolio](https://yushuaiyuan618-web.github.io/personal-portfolio/) links to [AI Study Assistant](https://yushuaiyuan618-web.github.io/personal-portfolio/study/). GitHub Pages hosts the browser app. Visitors can choose an AI when asking their first question or from the toolbar. There is no shared FastAPI server or public connection to the author’s machine.
 
 - **Browser** loads the [Qwen3 0.6B Q4_K_M model](https://huggingface.co/unsloth/Qwen3-0.6B-GGUF) with [wllama](https://github.com/ngxson/wllama). The first request downloads about 397 MB. Caching depends on browser storage. A modern desktop browser, WebAssembly support and sufficient memory are recommended. On a slow connection, first use may take several minutes. The model can produce incorrect or incomplete output.
 - **Cloud** loads [Puter.js](https://docs.puter.com/AI/chat/) only after the visitor chooses that option. The visitor signs in to Puter and uses their [own quota or balance](https://docs.puter.com/user-pays-model/). Requests include the current prompt and relevant history, selected text excerpts or the card and attempt. Cancellation can discard a response but cannot guarantee billing stops for submitted cloud requests. There is no automatic fallback from the device to the cloud.
 - **Privacy** depends on the browser profile and origin. Cards, journal and plan use local storage. Quiz and document state use tab storage with a temporary fallback. An answer saved in the journal can contain source excerpts even after removing a file. Clearing site data loses progress. Shared browser profiles do not separate different people. Do not submit private materials on shared devices.
+
+### Deep search in the browser
+
+Open **Materials**, select uploaded documents, enable **Deep search**, and ask a question. With no provider selected, this uses the free on-device engine. The toggle starts off to avoid unsolicited large downloads. It remembers the setting for the current tab. Visitors who already selected Puter will see a cloud quota notice. Only the final answer uses that service, and visitors can switch back to browser AI before asking.
+
+- [BGE-M3 Q4_K_M](https://huggingface.co/smarttasks/bge-m3-GGUF/tree/7d4d760abf2b6b40143aa5b1467d89f9488d90d3) supplies 1,024-dimensional normalized CLS vectors. The quantized encoder adds 438 MB to the 397 MB [Qwen3 model](https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/tree/50968a4468ef4233ed78cd7c3de230dd1d61a56b). Both run through the existing wllama WebAssembly runtime. Expect higher working memory requirements than download size. Long documents and mobile devices may be slow.
+- No owner API key, additional hosted compute or browser extension is required. The browser needs access to Hugging Face on first use. The loader reuses compatible wllama weights, otherwise downloads pinned files in 4 MiB ranges and checks each response range and length. Completed ranges can be reused after cancellation when Cache Storage is available. Browser quotas, private sessions and clearing site data can cause additional downloads.
+- Each question uses selected chunks only. Vectors are reused in memory until file deletion or page reload. A temporary SQLite WebAssembly FTS5 database ranks passages with BM25 and closes after selection. Reciprocal rank fusion combines lexical and dense ranks. The [SAG2 adaptation](ARCHITECTURE.md#retrieval) interleaves expansion results, rescores candidates with local Qwen3, diversifies results with DPP and retains evidence paths. The application computes link numbers from the retrieved passages. A link indicates shared text and does not guarantee factual support.
+- The web judge is a smaller model than desktop Qwen3.5 4B and can keep distractors or miss evidence. An incomplete judgment is labeled. For unavailable model downloads or memory issues, turn off Deep search and try quick search. Device answer generation still needs Qwen3. The browser never switches to a cloud account on a download failure.
 
 ### Differences from running FastAPI and Ollama
 
@@ -15,7 +24,7 @@ The [portfolio](https://yushuaiyuan618-web.github.io/personal-portfolio/) links 
 | Study views | Same nine views, countdown, review UI and bilingual controls |
 | Quiz | Five generated questions. Keys stay in the tab for self-assessment. Unsuitable for secure exams. |
 | Study plan | A seven-unit week or ten three-day learning units for a month |
-| Materials | [PDF.js](https://github.com/mozilla/pdf.js), UTF-8 TXT and Markdown. JavaScript BM25 ranks words, identifiers and Chinese character pairs. Up to two lexical expansions run in the tab without additional AI calls. Empty matches skip inference. This edition lacks desktop BGE-M3, SQLite FTS5 and Qwen evidence judgments. Cross-language retrieval can miss relevant passages. |
+| Materials | [PDF.js](https://github.com/mozilla/pdf.js), UTF-8 TXT and Markdown. Quick mode uses JavaScript BM25 and lexical expansion. Deep search adds BGE-M3, SQLite BM25, and up to two contextual SAG2 expansion rounds. The browser uses 560-character excerpts with 80-character overlap. |
 | Knowledge map | Groups by learning mode and links questions to emphasized terms and explicit definitions. The desktop edition also extracts typed relationships with Ollama. |
 | PDF export | Browser-rendered image pages preserve Chinese text visually. Use desktop export for searchable text. |
 

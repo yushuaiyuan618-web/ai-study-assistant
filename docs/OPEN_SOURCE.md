@@ -10,8 +10,9 @@ AI Study Assistant intentionally builds on mature open-source software and open 
 | Uvicorn | Local ASGI development server | BSD-3-Clause | [encode/uvicorn](https://github.com/encode/uvicorn) |
 | Ollama | Local model runtime and OpenAI-compatible endpoints | MIT | [ollama/ollama](https://github.com/ollama/ollama) |
 | Qwen3.5 4B | Local response and structured-data generation | Apache-2.0 | [Qwen/Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B) |
-| SAG2 | Adapted expansion, evidence selection and DPP diversity in `app/sag2.py` | [MIT, Zleap Team](SAG2-LICENSE.txt) | [Zleap-AI/SAG-Benchmark](https://github.com/Zleap-AI/SAG-Benchmark/blob/bb7f82751ba1576219f9d9ebd021128603d130c3/sag2/scripts/sag2.py) |
+| SAG2 | Adapted expansion, evidence selection and DPP diversity in `app/sag2.py` and `web/sag2.js` | [MIT, Zleap Team](SAG2-LICENSE.txt) | [Zleap-AI/SAG-Benchmark](https://github.com/Zleap-AI/SAG-Benchmark/blob/bb7f82751ba1576219f9d9ebd021128603d130c3/sag2/scripts/sag2.py) |
 | BGE-M3 | Multilingual document and query embeddings | MIT | [BAAI/bge-m3](https://huggingface.co/BAAI/bge-m3) |
+| SQLite Wasm 3.55.0-build1 | Browser FTS5 and BM25 | [Public domain SQLite, Apache-2.0 wrapper and bundled notices](../web/vendor/sqlite/LICENSE.md) | [SQLite Wasm](https://sqlite.org/wasm/doc/tip/npm.md) |
 | OpenAI Python SDK | Compatibility client pointed only at local Ollama by default | Apache-2.0 | [openai/openai-python](https://github.com/openai/openai-python) |
 | pypdf | Embedded-text extraction from PDF files | BSD-3-Clause | [py-pdf/pypdf](https://github.com/py-pdf/pypdf) |
 | ReportLab | Local Learning Journal PDF layout, wrapping, pagination and embedded font subsets | BSD-3-Clause | [ReportLab](https://docs.reportlab.com/reportlab/userguide/ch5_platypus/) |
@@ -22,6 +23,8 @@ AI Study Assistant intentionally builds on mature open-source software and open 
 | Cytoscape.js 3.35.0 | Local interactive Knowledge Map rendering, hierarchy and CoSE layouts | MIT (bundled LICENSE) | [cytoscape/cytoscape.js](https://github.com/cytoscape/cytoscape.js) |
 | python-dotenv | Local `.env` configuration loading | BSD-3-Clause | [theskumar/python-dotenv](https://github.com/theskumar/python-dotenv) |
 | python-multipart | FastAPI multipart file-upload parsing | Apache-2.0 | [Kludex/python-multipart](https://github.com/Kludex/python-multipart) |
+
+Model files for the browser load from [smarttasks/bge-m3-GGUF](https://huggingface.co/smarttasks/bge-m3-GGUF) and [unsloth/Qwen3-0.6B-GGUF](https://huggingface.co/unsloth/Qwen3-0.6B-GGUF). The web export ships SQLite browser bindings and Wasm from `@sqlite.org/sqlite-wasm`, with indentation on blank lines removed.
 
 Licenses listed here were checked against official repositories/model cards and installed package metadata during the portfolio and final-polish reviews. Users redistributing the project or model files should verify the license terms of the exact versions they distribute. Model weights are downloaded by Ollama and are not stored in this repository.
 

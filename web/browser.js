@@ -1,5 +1,16 @@
 // Public edition. Keep the previous web deck and its storage key.
 Object.assign(studyLabels, {
+    deepSearch: ["Deep search", "深度检索"],
+    deepInfo: ["Find links across notes and languages. First use downloads BGE-M3 (438 MB) and Qwen3 (397 MB) from Hugging Face. Use Wi-Fi on a computer. Turn off for fast keyword search.", "跨语言、跨资料查找证据。启用后首次提问从 Hugging Face 下载 BGE-M3（438 MB）和 Qwen3（397 MB），建议使用电脑和 Wi-Fi。关闭后使用快速关键词检索。"],
+    deepDevice: ["Free on this device. No account needed.", "本机免费运行，无需登录。"],
+    deepCloud: ["Local search. The final question and excerpts use your Puter balance.", "本机检索。最终问题和引用片段会发给 Puter，使用你的云端额度。"],
+    deepFailure: ["Deep search unavailable. Check network, storage and memory, or turn it off to use keyword search.", "深度检索暂不可用。请检查网络、存储空间和内存，或关闭深度检索使用关键词模式。"],
+    deepLoading: ["Loading BGE-M3", "加载 BGE-M3"],
+    deepIndex: ["Encoding passages", "生成段落向量"],
+    deepQuery: ["Searching your materials", "匹配问题与资料"],
+    deepJudge: ["Checking evidence · round {n}", "核对证据 · 第 {n} 轮"],
+    deepResult: ["Deep search · {n} passage(s) indexed", "深度检索 · 已索引 {n} 段"],
+    deepPartial: ["Evidence scoring incomplete. Check the retrieved sources.", "证据评分未完成，请核对检索到的原文。"],
     portfolio: ["Portfolio", "返回作品集"], sample: ["Sample", "示例"],
     examples: ["Try three machine learning cards", "试练 3 张机器学习卡片"],
     temporary: ["Storage blocked. Changes last until reload.", "浏览器限制了存储，刷新后本次修改会丢失。"],

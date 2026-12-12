@@ -1,7 +1,14 @@
 # AI Study Assistant - Project Status
 
 ## Current Stage
-Step 21 hybrid document retrieval and cross-document evidence
+Step 22 hybrid retrieval in the public browser edition
+
+## December 13, 2026 browser deep search
+
+- Published a [Deep search option](https://yushuaiyuan618-web.github.io/personal-portfolio/study/) in Materials. It runs BGE-M3 Q4_K_M, in-memory SQLite FTS5 BM25, reciprocal rank fusion, contextual SAG2 expansion and diversity selection in the visitor's tab. Local Qwen3 0.6B judges evidence. Browser answers are free to run without Ollama or a login. Puter is optional and uses the visitor's account for the final answer.
+- Kept deep search opt-in because downloading both models requires about 835 MB. Verified the two GGUF files against the SHA-256 digests at the pinned revisions. Completed 4 MiB ranges can be reused. Verified 200 ranges on a cold run and zero model transfers with a warm browser cache.
+- Edge followed the portfolio link and exercised the published JS, WebAssembly and real models on nine synthetic notes. The complete test supplied the verified model bytes locally through the browser test harness. Separate direct Hugging Face requests verified ranged delivery, caching and cancellation. A Chinese question retrieved an English photosynthesis passage. A two-expansion question recovered all three required notes and answered correctly, with one extra distractor in the four results. These cases are smoke tests.
+- Verified the narrow layout, 73 Python tests, six JavaScript suites, script syntax and Python dependency consistency. See [deployment details](docs/DEPLOYMENT.md#deep-search-in-the-browser) for limits and privacy.
 
 ## December 12, 2026 hybrid retrieval
 

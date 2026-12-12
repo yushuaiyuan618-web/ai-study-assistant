@@ -1,6 +1,6 @@
 // No provider is selected until the visitor chooses one. Never fall back to cloud silently.
 const webAI = (() => {
-    const modelUrl = "https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf";
+    const modelUrl = "https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/50968a4468ef4233ed78cd7c3de230dd1d61a56b/Qwen3-0.6B-Q4_K_M.gguf";
     const dialog = byId("engineDialog");
     const button = byId("engineButton");
     const cloud = byId("useCloud");
@@ -16,6 +16,9 @@ const webAI = (() => {
         label.dataset.i18n = selected ? selected + "Active" : "chooseAI";
         label.textContent = studyText(label.dataset.i18n);
         button.classList.toggle("selected", !!selected);
+        const provider = byId("deepProvider");
+        provider.dataset.i18n = selected === "cloud" ? "deepCloud" : "deepDevice";
+        provider.textContent = studyText(provider.dataset.i18n);
     }
 
     function options() {
@@ -74,12 +77,13 @@ const webAI = (() => {
         const wasm = new URL("vendor/wllama/wllama.wasm", document.baseURI);
         const instance = new Wllama({default: wasm.href});
         try {
-            await instance.loadModelFromUrl(modelUrl, {
-                n_threads: 1, n_ctx: 4096, n_gpu_layers: 0, reasoning: false, signal,
+            await loadWebModel(instance, modelUrl, 396705472, {
+                n_threads: 1, n_ctx: 4096, n_parallel: 1, n_gpu_layers: 0, reasoning: false, signal,
                 progressCallback: ({loaded, total}) => {
                     if (total) progress.textContent = studyText("aiLoading") + " " + Math.floor(loaded / total * 100) + "%";
                 }
-            });
+            }, modelUrl.replace(/resolve\/[^/]+/, "resolve/main"));
+            signal.throwIfAborted();
         } catch (error) {
             await instance.exit().catch(() => {});
             throw error;
@@ -88,15 +92,15 @@ const webAI = (() => {
         return engine;
     }
 
-    async function complete(signal, messages, schema, maxTokens = 650, step = "") {
-        const local = selected === "device" && await loadEngine(signal);
+    async function complete(signal, messages, schema, maxTokens = 650, step = "", judge = false) {
+        const local = (judge || selected === "device") && await loadEngine(signal);
         signal.throwIfAborted();
         progress.textContent = studyText("aiWorking") + " " + step;
         const format = schema && {type: "json_schema", name: "lesson", schema, strict: true};
         let text;
         if (local) {
             const result = await local.createChatCompletion({
-                messages, max_tokens: maxTokens, temperature: 0.45, abortSignal: signal,
+                messages, max_tokens: maxTokens, temperature: judge ? 0 : 0.45, abortSignal: signal,
                 chat_template_kwargs: {enable_thinking: false},
                 ...(format && {response_format: {type: format.type, json_schema: {name: format.name, schema, strict: true}}})
             });
@@ -119,8 +123,9 @@ const webAI = (() => {
         try { return JSON.parse(text); } catch { throw new Error("aiFormat"); }
     }
 
-    async function run(action) {
+    async function run(action, deep = false) {
         if (active || choose) throw new Error("aiBusy");
+        if (deep && !selected) select("device");
         if (!selected) {
             options();
             await new Promise(resolve => { choose = resolve; });
@@ -131,10 +136,10 @@ const webAI = (() => {
         button.disabled = true;
         byId("stopAI").hidden = false;
         try {
-            return await action(complete.bind(null, request.signal));
+            return await action(complete.bind(null, request.signal), request.signal);
         } catch (error) {
             if (request.signal.aborted) throw new Error("aiCancelled");
-            if (["aiFormat", "stale", "document_not_found"].includes(error.message)) throw error;
+            if (["aiFormat", "stale", "document_not_found", "deepFailure"].includes(error.message)) throw error;
             if (selected === "cloud") {
                 selected = "";
                 showMode();
@@ -150,7 +155,7 @@ const webAI = (() => {
 
     window.addEventListener("DOMContentLoaded", () => {
         showMode();
-        for (const key of ["aiBusy", "engineFailed", "aiFormat", "aiCancelled"]) errorTranslationKeyByCode[key] = key;
+        for (const key of ["aiBusy", "engineFailed", "aiFormat", "aiCancelled", "deepFailure"]) errorTranslationKeyByCode[key] = key;
     });
     return {run, get onDevice() { return selected === "device"; }};
 })();

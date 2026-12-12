@@ -6,6 +6,7 @@ AI Study Assistant is a bilingual learning app with a tutor, quizzes, study plan
 
 **网页版已开放 AI 功能**。从个人作品集进入后可以直接提问。第一次使用时选择「浏览器 AI」或「云端 AI」。无需安装 Ollama。两种模式都能使用问答、讲解、测验、计划、资料问答和复习点评，学习记录与本机版分开保存。
 
+- **资料深度检索** 在「学习资料」上传并勾选文件，打开「深度检索」再提问。浏览器本机模式免费、免登录、无需安装 Ollama。首次需从 Hugging Face 加载约 835 MB 模型（BGE-M3 约 438 MB、Qwen3 约 397 MB），推荐电脑和 Wi-Fi。默认保留快速关键词检索，避免自动下载。
 - **浏览器 AI** 免登录，首次从 Hugging Face 下载约 397 MB 的 Qwen3 0.6B 模型。建议使用新版桌面浏览器和 Wi-Fi。回答速度和缓存取决于设备、网络及浏览器支持。小模型可能答错或生成质量不稳定的题目。
 - **云端 AI** 需要登录 Puter。发送的内容包括当前问题以及相关对话、卡片或资料片段。消耗访客自己的额度或余额，使用前请阅读 [Puter 计费说明](https://docs.puter.com/user-pays-model/)。请勿提交敏感信息。
 - **存储** 由浏览器管理。共用设备上的同一浏览器配置可能显示之前的记录，清除网站数据会丢失进度。网页版资料检索、知识地图和 PDF 导出与桌面版有差异，详见 [部署说明](docs/DEPLOYMENT.md)。
@@ -107,7 +108,7 @@ The local edition pairs normalized BGE-M3 vectors with SQLite FTS5. Exact identi
 
 The source list preserves the passage numbers given to the answer model. A badge identifies the search round and the term that connected a later passage. Check the original text when accuracy matters. Uploaded documents and both search indexes are temporary. The learning journal can retain excerpts from saved answers.
 
-Run `python tests/run_retrieval_live.py` with Ollama running for a five-question synthetic check. See the [retrieval design](docs/ARCHITECTURE.md#rag-pipeline) for model settings, failure modes and differences from upstream. The [browser edition](docs/DEPLOYMENT.md) uses a lightweight JavaScript BM25 search and two expansion rounds.
+Run `python tests/run_retrieval_live.py` with Ollama running for a five-question synthetic check. See the [retrieval design](docs/ARCHITECTURE.md#rag-pipeline) for model settings, failure modes and differences from upstream. The [browser edition](docs/DEPLOYMENT.md) keeps quick keyword search as the default. Turn on **Deep search** in Materials for quantized BGE-M3, SQLite FTS5 BM25 and SAG2 with local Qwen evidence scoring. Both models together require approximately 835 MB on first use.
 
 ## Technology Stack
 
@@ -276,7 +277,7 @@ See [Open-Source Acknowledgements](docs/OPEN_SOURCE.md) for licenses and links.
 - Retrieval uses an exact in-memory search and has not been benchmarked for production-scale corpora.
 - Knowledge extraction depends on the local model and can miss concepts or relationships. The map shows one topic at a time, up to 500 concepts and 2,000 relationships within that topic.
 - Generated learning content can still be incorrect and should be reviewed for high-stakes study.
-- The public edition uses browser storage, BM25 and lexical expansion and links between questions and terms in their answers. It has no cross-device account sync.
+- The public edition stores data in the browser. Its smaller model can judge passages differently from the desktop model. It has no cross-device account sync.
 
 ## Future Work
 
