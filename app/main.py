@@ -19,6 +19,7 @@ from app.ai_service import (
     generate_quiz,
     generate_reply,
     generate_study_plan,
+    review_attempt,
 )
 from app.document_service import (
     MAX_FILE_SIZE_BYTES,
@@ -38,6 +39,7 @@ from app.journal_routes import router as journal_router
 from app.journal_service import record_answer
 from app.knowledge_routes import router as knowledge_router
 from app.knowledge_worker import KnowledgeWorker
+from app.study_routes import get_review_material, router as study_router
 
 
 logger = logging.getLogger(__name__)
@@ -58,12 +60,14 @@ async def lifespan(application):
 app = FastAPI(title="AI Study Assistant", lifespan=lifespan)
 app.include_router(journal_router)
 app.include_router(knowledge_router)
+app.include_router(study_router)
 frontend_directory = Path(__file__).resolve().parent.parent / "frontend"
 quiz_store = {}
 
 AI_REQUEST_PATHS = {
     "/api/chat", "/api/explain", "/api/quiz/generate", "/api/study-plan",
     "/api/documents/upload", "/api/documents/ask",
+    "/api/study/feedback",
 }
 
 
@@ -94,6 +98,13 @@ class ChatRequest(BaseModel):
 class ExplainRequest(BaseModel):
     topic: str
     style: Literal["simple", "detailed", "example"]
+    language: Literal["en", "zh"]
+
+
+class FeedbackRequest(BaseModel):
+    card_id: str
+    revision: int = Field(ge=0)
+    attempt: str = Field(min_length=1, max_length=2000)
     language: Literal["en", "zh"]
 
 
@@ -203,6 +214,18 @@ def explain(explain_request: ExplainRequest):
         raise _ai_http_error(error) from error
 
     return {"reply": reply, "journal_status": record_answer(topic, reply, "explain")}
+
+
+@app.post("/api/study/feedback")
+def give_feedback(request: FeedbackRequest):
+    if not request.attempt.strip():
+        raise HTTPException(422, "empty_attempt")
+    card = get_review_material(request.card_id, request.revision)
+    try:
+        reply = review_attempt(card["question"], card["answer"], request.attempt.strip(), request.language)
+    except AIServiceError as error:
+        raise _ai_http_error(error) from error
+    return {"reply": reply}
 
 
 @app.post("/api/quiz/generate")

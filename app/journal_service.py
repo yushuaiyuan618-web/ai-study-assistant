@@ -41,6 +41,23 @@ def _connection():
                 auto_record INTEGER NOT NULL CHECK (auto_record IN (0, 1))
             );
             INSERT OR IGNORE INTO journal_settings (id, auto_record) VALUES (1, 1);
+            CREATE TABLE IF NOT EXISTS review_cards (
+                id TEXT PRIMARY KEY,
+                question TEXT NOT NULL,
+                answer TEXT NOT NULL,
+                source TEXT NOT NULL,
+                due INTEGER NOT NULL,
+                interval_days INTEGER NOT NULL DEFAULT 0,
+                revision INTEGER NOT NULL DEFAULT 0,
+                UNIQUE(question, answer)
+            );
+            CREATE INDEX IF NOT EXISTS review_due ON review_cards(due);
+            CREATE TABLE IF NOT EXISTS study_plan (
+                slot INTEGER PRIMARY KEY CHECK (slot = 1),
+                id TEXT NOT NULL,
+                content TEXT NOT NULL,
+                completed TEXT NOT NULL DEFAULT '[]'
+            );
         """)
         from app.knowledge_store import initialize_schema
         initialize_schema(connection)
