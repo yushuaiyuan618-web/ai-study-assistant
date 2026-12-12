@@ -8,12 +8,16 @@ AI Study Assistant is a bilingual, local-first learning web application. It comb
 
 **自主学习更新**　在首页输入一次主题，就能带到讲解、测验、计划或资料问答。测验支持刷新续答、定位漏题和只练错题。复习时可以先用自己的话作答，再看 AI 点评和参考答案。计划按天折叠，自动展开第一个未完成的学习日。
 
+**针对性复习**　在复习卡片里选择「巩固薄弱点」，只练上次选了「忘了」或「模糊」的卡片。也可以重练收藏的错题，或搜索一个知识点后只练匹配的卡片。提前答对不会推迟下次复习。学习记录支持搜索问题和回答、导出匹配的记录。点开知识地图里的概念，可以直接制作卡片或准备测验。
+
 1. **Start on Study Home.** Enter a topic and choose a tool to prefill its form, or press Enter to ask in Chat. Use **New chat** to clear conversation context without affecting the journal.
 2. **Practice a concept.** Choose **Quiz me** below an answer or plan day. **Continue quiz** resumes an interrupted attempt. After submission, **Retry missed questions** reuses just those questions without calling the model. **Save mistakes** copies them into your deck, skipping identical cards.
-3. **Recall before revealing.** Write an answer in **Review Cards**. Optionally choose **Check my reasoning** for feedback and a follow-up question. Reveal the answer and rate your recall. Forgot schedules another try in ten minutes, Unsure in one day, and Got it in two days or twice the previous interval, up to 90 days.
+3. **Recall before revealing.** Write an answer in **Review Cards**. Optionally choose **Check my reasoning** for feedback and a follow-up question. Reveal the answer and rate your recall. For a due card, Forgot schedules another try in ten minutes, Unsure in one day, and Got it in two days or twice the previous interval, up to 90 days. Early practice can bring the date forward but never postpones it.
 4. **Pick up tomorrow.** The app stores one active plan and opens the first unfinished day. Creating a replacement asks for confirmation and keeps your old plan until the new one saves. Review cards are separate copies. Deleting a journal entry leaves its saved cards intact.
 
 Manual cards, self-rating and saved checklists work without a running model. AI feedback is optional and can be wrong. The app keeps recall drafts and feedback out of the journal and does not use them to grade cards automatically.
+
+Choose **Focus on weak cards** for cards last rated Forgot or Unsure, **Saved mistakes** for saved quiz questions, or **Practice matches** after searching your deck. Each round stops after those cards. The seven-day summary counts self-ratings on current cards, including extra practice. Older cards keep their existing dates and start accumulating ratings after the upgrade. Changing a question or answer resets its schedule and ratings. Deleting a card removes its ratings.
 
 ## Why I Built This
 
@@ -27,7 +31,7 @@ This project explores practical AI in education beyond generic chat. It combines
 - **Study Plan** — personalized, validated 7-day or 30-day plans based on a goal, current level, and daily time budget.
 - **Documents** — local extraction and preview for PDF, UTF-8 TXT, and Markdown files.
 - **Local RAG** — multilingual embeddings, semantic retrieval, grounded answers, and source attribution over selected documents.
-- **Learning Journal** — automatically saves successful Chat, Explain, and document Q&A in local SQLite. Star difficult entries, filter the journal, and export all or matching records to PDF with English and Chinese support.
+- **Learning Journal** — automatically saves successful Chat, Explain, and document Q&A in local SQLite. Search questions and answers, filter by date or star, and export all or matching records to PDF with English and Chinese support.
 - **Knowledge Engine** — extracts concepts and supported relationships from recorded Q&A in the background, organizes concepts by topic, and links them to journal entries.
 - **Knowledge Map** — explore each topic in Mind Map or Knowledge Graph view. Search concept names, aliases, and keywords, inspect definitions and relationships, and use zoom and pan to navigate.
 

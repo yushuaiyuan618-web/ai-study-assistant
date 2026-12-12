@@ -1585,6 +1585,10 @@ button {
     gap: 12px;
 }
 
+.journal-search {
+    flex: 1 1 180px;
+}
+
 .journal-filters label {
     display: grid;
     gap: 6px;

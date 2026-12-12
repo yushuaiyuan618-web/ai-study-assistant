@@ -39,6 +39,23 @@ const studyLabels = {
     feedbackPending: ["Checking your reasoning…", "正在分析你的思路…"],
     feedbackError: ["Feedback unavailable. You can still compare and rate your answer.", "暂时无法获取点评，仍可对照答案并自评。"],
     again: ["Forgot · 10 min", "忘了 · 10 分钟"], hard: ["Unsure · 1 day", "模糊 · 1 天"], good: ["Got it · {n} days", "记住了 · {n} 天"],
+    editHint: ["Changing the question or answer resets this card’s schedule and ratings.", "修改问题或答案会重置这张卡的复习时间和自评记录。"],
+    cardUpdated: ["Card saved", "卡片已保存"],
+    weekTotal: ["Last 7 days · {n} ratings", "近 7 天 · 自评 {n} 次"],
+    weekGood: ["Got it × {n}", "记住了 {n} 次"],
+    weakCards: ["Focus on weak cards · {n}", "巩固薄弱点 · {n} 张"],
+    weakDue: ["{n} weak", "其中 {n} 张需巩固"],
+    quizCards: ["Saved mistakes · {n}", "重练错题 · {n} 张"],
+    matches: ["Practice matches · {n}", "练习搜索结果 · {n} 张"],
+    singleCard: ["Single card", "单卡练习"],
+    backToDue: ["Back to scheduled reviews", "返回到期复习"],
+    lastAgain: ["Last time · Forgot", "上次忘了"],
+    lastHard: ["Last time · Unsure", "上次模糊"],
+    struggles: ["{n} difficult recalls in 7 days", "近 7 天忘了或模糊 {n} 次"],
+    keepAgain: ["Forgot · keep date", "忘了 · 时间不变"],
+    keepHard: ["Unsure · keep date", "模糊 · 时间不变"],
+    keepGood: ["Got it · keep date", "记住了 · 时间不变"],
+    earlyReview: ["Early practice · Scheduled for {n}", "提前练习 · 原定 {n} 复习"],
     reviewIntro: ["Recall first, then compare. Cards are saved locally and kept separately from your journal.", "先回忆，再对照答案。卡片单独保存在本机，清空学习记录不会删除卡片。"],
     emptyDeck: ["Save a question from a lesson or quiz, or write your first card.", "从讲解或测验中收藏一道题，也可以直接写下你的第一个问题。"],
     allDone: ["All caught up", "已完成本轮复习"], deck: ["My cards · {n}", "全部卡片 · {n} 张"],
@@ -222,6 +239,7 @@ function renderRecent() {
             button.append(studyElement("small", "", date));
             button.onclick = () => {
                 journalKind.value = "all";
+                journalSearch.value = "";
                 journalFrom.value = "";
                 journalTo.value = "";
                 journalOrder.value = "newest";

@@ -7,9 +7,50 @@ let ratingPending = false;
 let feedback = null;
 const deckPageSize = 20;
 let deckLimit = deckPageSize;
+let reviewRound = null;
+const recallDrafts = new Map();
+
+function isWeak(card) {
+    return card.last_grade === "again" || card.last_grade === "hard";
+}
+
+function reviewPriority(a, b) {
+    const rank = {again: 2, hard: 1};
+    return (rank[b.last_grade] || 0) - (rank[a.last_grade] || 0)
+        || (b.weekly_struggles || 0) - (a.weekly_struggles || 0)
+        || a.due - b.due;
+}
 
 function dueCards() {
-    return reviewCards.filter(card => card.due <= Date.now() / 1000);
+    return reviewCards.filter(card => card.due <= Date.now() / 1000).sort(reviewPriority);
+}
+
+function startRound(label, cards) {
+    if (ratingPending) return;
+    reviewRound = cards ? {label, ids: cards.map(card => card.id), total: cards.length} : null;
+    activeCard = null;
+    delete byId("practice").dataset.card;
+    renderReview();
+    byId("reviewView").scrollTop = 0;
+}
+
+function renderReviewSummary() {
+    const shortcuts = byId("reviewShortcuts");
+    shortcuts.replaceChildren();
+    const attempts = reviewCards.reduce((sum, card) => sum + (card.weekly_attempts || 0), 0);
+    const struggles = reviewCards.reduce((sum, card) => sum + (card.weekly_struggles || 0), 0);
+    byId("reviewStats").textContent = attempts
+        ? studyText("weekTotal", attempts) + " · " + studyText("weekGood", attempts - struggles) : "";
+    const weak = reviewCards.filter(isWeak);
+    const mistakes = reviewCards.filter(card => card.source === "quiz");
+    byId("reviewSummary").hidden = !attempts && !weak.length && !mistakes.length;
+    for (const [label, cards] of [["weakCards", weak], ["quizCards", mistakes]]) {
+        if (!cards.length) continue;
+        const button = studyButton(label, () => startRound(label, cards.sort(reviewPriority)));
+        button.textContent = studyText(label, cards.length);
+        button.disabled = ratingPending;
+        shortcuts.append(button);
+    }
 }
 
 async function loadCards() {
@@ -18,6 +59,11 @@ async function loadCards() {
         const cards = await studyApi("cards");
         if (version !== reviewVersion) return;
         reviewCards = cards;
+        const revisions = new Map(cards.map(card => [card.id, card.revision]));
+        for (const [id, draft] of recallDrafts) {
+            if (revisions.get(id) !== draft.revision) recallDrafts.delete(id);
+        }
+        if (reviewRound) reviewRound.ids = reviewRound.ids.filter(id => revisions.has(id));
         reviewFailed = false;
         if (activeCard) {
             activeCard = cards.find(card => card.id === activeCard.id && card.revision === activeCard.revision);
@@ -41,9 +87,12 @@ function renderReview() {
     badge.textContent = due.length;
     badge.hidden = !due.length || reviewFailed;
     const next = reviewCards.length ? studyText("nextReview") + " · " + dueDate(reviewCards[0]) : studyText("addReview");
-    byId("reviewHint").textContent = reviewFailed ? studyText("retry") : due.length ? studyText("due", due.length) : next;
+    const weakDue = due.filter(isWeak).length;
+    const priority = weakDue ? " · " + studyText("weakDue", weakDue) : "";
+    byId("reviewHint").textContent = reviewFailed ? studyText("retry") : due.length ? studyText("due", due.length) + priority : next;
     if (byId("reviewView").hidden) return;
     const practice = byId("practice");
+    renderReviewSummary();
     byId("deckTitle").textContent = studyText("deck", reviewCards.length);
     byId("reviewWarning").hidden = !reviewFailed || !reviewCards.length;
     if (reviewFailed && !reviewCards.length) {
@@ -51,9 +100,12 @@ function renderReview() {
         byId("deck").replaceChildren();
         return;
     }
-    activeCard = activeCard || due[0];
+    activeCard = reviewRound ? reviewCards.find(card => card.id === reviewRound.ids[0]) : activeCard || due[0];
     if (activeCard) {
         renderPractice(activeCard, due.length);
+    } else if (reviewRound) {
+        practice.replaceChildren(studyElement("h3", "", studyText("allDone")),
+            studyButton("backToDue", () => startRound(), "text-link"));
     } else if (reviewCards.length) {
         practice.replaceChildren(studyElement("h3", "", studyText("allDone")), studyElement("p", "muted", next));
     } else {
@@ -67,26 +119,24 @@ function renderDeck() {
     const deck = byId("deck");
     deck.replaceChildren();
     const search = byId("cardSearch").value.trim().toLowerCase();
-    const labels = {rag: "documents", chat: "aiChat"};
-    byId("moreCards").hidden = true;
-    for (const card of reviewCards) {
-        if (search && ![card.question, card.answer].some(text => text.toLowerCase().includes(search))) continue;
-        if (deck.childElementCount >= deckLimit) {
-            byId("moreCards").hidden = false;
-            break;
-        }
+    const labels = {rag: "documents", chat: "aiChat", map: "knowledgeMap"};
+    const matches = search ? reviewCards.filter(card =>
+        [card.question, card.answer].some(text => text.toLowerCase().includes(search))) : reviewCards;
+    const practice = byId("practiceMatches");
+    practice.hidden = !search || !matches.length;
+    practice.textContent = studyText("matches", matches.length);
+    practice.onclick = () => startRound("matches", matches);
+    byId("moreCards").hidden = matches.length <= deckLimit;
+    for (const card of matches.slice(0, deckLimit)) {
         const row = studyElement("article", "study-row");
         const info = studyElement("div", "card-info");
         const date = card.due <= Date.now() / 1000 ? studyText("dueNow") : dueDate(card);
         info.append(studyElement("strong", "", card.question),
             studyElement("small", "muted", studyText(labels[card.source] || card.source) + " · " + date));
+        if (isWeak(card)) info.append(studyElement("small", "review-reason", lastDifficulty(card)));
         const actions = studyElement("div", "study-actions");
         actions.append(
-            studyButton("practiceNow", () => {
-                activeCard = card;
-                renderReview();
-                byId("reviewView").scrollTop = 0;
-            }),
+            studyButton("practiceNow", () => startRound("singleCard", [card])),
             studyButton("editCard", () => openCardEditor(card)),
             studyButton("deleteCard", async () => {
                 if (!confirm(studyText("deletePrompt"))) return;
@@ -99,14 +149,60 @@ function renderDeck() {
         row.append(info, actions);
         deck.append(row);
     }
-    if (search && !deck.childElementCount) deck.textContent = studyText("noMatch");
+    if (search && !matches.length) deck.textContent = studyText("noMatch");
+}
+
+function lastDifficulty(card) {
+    const reason = studyText(card.last_grade === "again" ? "lastAgain" : "lastHard");
+    return card.weekly_struggles ? reason + " · " + studyText("struggles", card.weekly_struggles) : reason;
+}
+
+function practiceHeading(card, count) {
+    const heading = studyElement("div", "");
+    const progress = reviewRound && (reviewRound.total - reviewRound.ids.length + 1) + "/" + reviewRound.total;
+    const label = reviewRound ? studyText(reviewRound.label, progress) : studyText("due", count);
+    heading.append(studyElement("small", "count-label", label));
+    if (reviewRound) {
+        const exit = studyButton("backToDue", () => startRound(), "text-link");
+        exit.id = "roundExit";
+        exit.disabled = ratingPending;
+        heading.append(exit);
+    }
+    if (isWeak(card)) heading.append(studyElement("small", "review-reason", lastDifficulty(card)));
+    if (card.due > Date.now() / 1000) heading.append(studyElement("div", "muted", studyText("earlyReview", dueDate(card))));
+    return heading;
+}
+
+function ratingButtons(card) {
+    const ratings = studyElement("div", "study-actions");
+    ratings.id = "ratings";
+    const remaining = card.due - Date.now() / 1000;
+    for (const grade of ["again", "hard", "good"]) {
+        const keep = remaining > 0 && remaining <= {again: 600, hard: 86400, good: Infinity}[grade];
+        const key = keep ? {again: "keepAgain", hard: "keepHard", good: "keepGood"}[grade] : grade;
+        const button = studyButton(key, () => rateCard(card, grade), "secondary " + grade);
+        button.textContent = studyText(key, Math.min(90, Math.max(2, card.interval_days * 2)));
+        button.disabled = ratingPending;
+        ratings.append(button);
+    }
+    return ratings;
 }
 
 function renderPractice(card, count) {
     const practice = byId("practice");
     const sameCard = practice.dataset.card === card.id + "-" + card.revision;
+    const heading = practiceHeading(card, count);
+    const ratings = ratingButtons(card);
+    // A background refresh must not interrupt the cursor or an active IME composition.
+    if (sameCard && document.activeElement === byId("recall") && practice.lang === currentLanguage
+        && !feedback?.pending && !byId("recall").readOnly) {
+        practice.firstElementChild.replaceWith(heading);
+        byId("ratings").replaceWith(ratings);
+        return;
+    }
+    practice.lang = currentLanguage;
     if (!sameCard) feedback = null;
-    const draft = sameCard ? byId("recall")?.value : "";
+    const draft = sameCard ? byId("recall")?.value : recallDrafts.get(card.id)?.value;
     const shown = sameCard && byId("reference") && !byId("reference").hidden;
     practice.dataset.card = card.id + "-" + card.revision;
     const question = studyElement("div", "markdown-content practice-question");
@@ -141,7 +237,11 @@ function renderPractice(card, count) {
             if (feedback === request) renderReview();
         }
     });
-    recall.oninput = () => { feedback = null; coach.hidden = true; };
+    recall.oninput = () => {
+        feedback = null;
+        coach.hidden = true;
+        recallDrafts.set(card.id, {revision: card.revision, value: recall.value});
+    };
     check.disabled = recall.readOnly = Boolean(feedback?.pending);
     coach.hidden = !feedback;
     if (feedback?.reply) {
@@ -155,13 +255,6 @@ function renderPractice(card, count) {
     reference.id = "reference";
     const answer = studyElement("div", "markdown-content");
     renderMarkdown(answer, card.answer);
-    const ratings = studyElement("div", "study-actions");
-    for (const grade of ["again", "hard", "good"]) {
-        const button = studyButton(grade, () => rateCard(card, grade), "secondary " + grade);
-        button.textContent = studyText(grade, Math.min(90, Math.max(2, card.interval_days * 2)));
-        button.disabled = ratingPending;
-        ratings.append(button);
-    }
     reference.append(studyElement("strong", "", studyText("back")), answer, studyElement("p", "", studyText("rate")), ratings);
     const reveal = studyButton("reveal", () => {
         reference.hidden = false;
@@ -172,7 +265,7 @@ function renderPractice(card, count) {
     reference.hidden = !shown;
     const actions = studyElement("div", "study-actions");
     actions.append(reveal, check);
-    practice.replaceChildren(studyElement("small", "count-label", studyText("due", count)), question, recall, actions, coach, reference);
+    practice.replaceChildren(heading, question, recall, actions, coach, reference);
 }
 
 async function rateCard(card, grade) {
@@ -185,6 +278,11 @@ async function rateCard(card, grade) {
         card.due = result.due;
         card.revision += 1;
         card.interval_days = result.interval_days;
+        card.last_grade = grade;
+        card.weekly_attempts = (card.weekly_attempts || 0) + 1;
+        card.weekly_struggles = (card.weekly_struggles || 0) + Number(grade !== "good");
+        recallDrafts.delete(card.id);
+        if (reviewRound) reviewRound.ids = reviewRound.ids.filter(id => id !== card.id);
         reviewCards.sort((a, b) => a.due - b.due);
         activeCard = null;
         await loadCards();
@@ -200,6 +298,7 @@ async function rateCard(card, grade) {
 
 function openCardEditor(card = {source: "manual"}) {
     editingCard = card;
+    byId("editHint").hidden = !card.id;
     byId("cardTitle").textContent = studyText(card.id ? "editCard" : "addCard");
     byId("front").value = card.question || "";
     byId("back").value = card.answer || "";
@@ -226,7 +325,7 @@ async function saveCard(event) {
             if (!result.added) throw new Error("duplicate");
         }
         byId("cardDialog").close();
-        notifyStudy("savedCards", 1);
+        notifyStudy(card.id ? "cardUpdated" : "savedCards", 1);
         await loadCards();
     } catch (error) {
         byId("cardError").textContent = studyText(studyError(error));

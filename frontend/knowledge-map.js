@@ -376,6 +376,9 @@ function renderMapDetails() {
         label.textContent = mapText(key);
         mapDetailContent.append(label);
         paragraph(typeof value === "string" && value.trim() ? value : mapText("mapMissing"));
+        if (key === "mapDefinition") {
+            addStudyActions(mapDetailContent, concept.name, concept.definition || "", "map");
+        }
     }
 }
 

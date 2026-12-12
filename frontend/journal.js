@@ -2,6 +2,8 @@ const journalView = document.querySelector("#journalView");
 const journalList = document.querySelector("#journalList");
 const journalMessage = document.querySelector("#journalMessage");
 const journalFilters = document.querySelector("#journalFilters");
+const journalSearch = document.querySelector("#journalSearch");
+let searchTimer;
 const journalAutoRecord = document.querySelector("#journalAutoRecord");
 const journalKind = document.querySelector("#journalKind");
 const journalFrom = document.querySelector("#journalFrom");
@@ -20,6 +22,7 @@ let journalBusy = false;
 const journalTranslations = {
     en: {
         journal: "Learning Journal",
+        journalSearch: "Find in questions and answers",
         journalSubtitle: "Revisit what you learned. Keep the difficult questions close.",
         journalAutoRecord: "Automatically save successful answers",
         journalLocalHint: "Chat, Explain and document answers are saved on this computer.",
@@ -48,6 +51,7 @@ const journalTranslations = {
     },
     zh: {
         journal: "学习记录", journalSubtitle: "回顾学过的知识，留意值得再想一遍的问题。",
+        journalSearch: "搜索问题或回答",
         journalAutoRecord: "自动保存成功完成的问答",
         journalLocalHint: "AI 对话、知识讲解和资料问答会保存在这台电脑上。",
         journalTotal: "总记录数量", journalNormal: "普通记录", journalStarred: "重点难题",
@@ -106,6 +110,15 @@ async function journalFetch(path = "", options = {}) {
     const response = await fetch(`/api/journal${path}`, options);
     if (!response.ok) throw new Error("journalError");
     return response;
+}
+
+function requestJournalEntries(path, query, filtered = true) {
+    const search = filtered && journalSearch.value.trim();
+    if (!search) return journalFetch(path + "?" + query);
+    // Keep the learner's search text out of URL access logs.
+    return journalFetch(path + "/search?" + query, {
+        method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({search})
+    });
 }
 
 function updateJournalControls() {
@@ -208,13 +221,14 @@ function renderJournal() {
 }
 
 async function loadJournal(entryId = null) {
+    if (searchTimer) window.clearTimeout(searchTimer);
     const version = ++journalLoadVersion;
     showJournalMessage("journalLoading");
     try {
         const query = journalQuery();
         query.set("offset", journalOffset);
         query.set("limit", journalPageSize);
-        const response = await journalFetch(`?${query}`);
+        const response = await requestJournalEntries("", query);
         const data = await response.json();
         if (version !== journalLoadVersion) return;
         journalData = data;
@@ -271,10 +285,11 @@ async function exportJournal() {
     journalExport.textContent = journalText("journalExporting");
     updateJournalControls();
     try {
-        const query = journalQuery(journalExportScope.value === "filtered");
+        const filtered = journalExportScope.value === "filtered";
+        const query = journalQuery(filtered);
         query.set("language", currentLanguage);
         query.set("utc_offset", -new Date().getTimezoneOffset());
-        const response = await journalFetch(`/export?${query}`);
+        const response = await requestJournalEntries("/export", query, filtered);
         const url = URL.createObjectURL(await response.blob());
         const link = document.createElement("a");
         link.href = url;
@@ -306,8 +321,24 @@ async function loadJournalSettings() {
 
 function initializeJournal() {
     loadJournalSettings();
-    journalFilters.addEventListener("submit", (event) => event.preventDefault());
-    journalFilters.addEventListener("change", () => { journalOffset = 0; loadJournal(); });
+    const scheduleSearch = event => {
+        window.clearTimeout(searchTimer);
+        journalLoadVersion++;
+        journalOffset = 0;
+        if (!event.isComposing) searchTimer = window.setTimeout(() => loadJournal(), 280);
+    };
+    journalSearch.addEventListener("input", scheduleSearch);
+    journalSearch.addEventListener("compositionend", scheduleSearch);
+    journalFilters.addEventListener("submit", event => {
+        event.preventDefault();
+        journalOffset = 0;
+        loadJournal();
+    });
+    journalFilters.addEventListener("change", event => {
+        if (event.target === journalSearch) return;
+        journalOffset = 0;
+        loadJournal();
+    });
     journalFilters.addEventListener("reset", () => {
         window.setTimeout(() => { journalOffset = 0; loadJournal(); }, 0);
     });

@@ -117,6 +117,15 @@ elements.get("#journalExportScope").value = "filtered";
     assert.ok(query.includes("end="));
     console.log("PASS invalid ranges rejected locally; valid dates include an exclusive next-day bound");
 
+    elements.get("#journalSearch").value = "  测试%  ";
+    await vm.runInContext("loadJournal()", context);
+    assert.match(requests.at(-1).url, /^\/api\/journal\/search\?/);
+    assert.equal(requests.at(-1).method, "POST");
+    assert.equal(JSON.parse(requests.at(-1).body).search, "测试%");
+    await vm.runInContext('requestJournalEntries("/export", journalQuery(false), false)', context);
+    assert.equal(requests.at(-1).url, "/api/journal/export?");
+    console.log("PASS private journal search body and unfiltered export");
+
     vm.runInContext("initializeJournal()", context);
     await new Promise((resolve) => setImmediate(resolve));
     const dialog = elements.get("#journalClearDialog");

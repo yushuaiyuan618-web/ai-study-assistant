@@ -1,7 +1,16 @@
 # AI Study Assistant - Project Status
 
 ## Current Stage
-Step 17 self-study usability and recovery improvements complete and verified
+Step 18 targeted review and learning journal search complete and verified
+
+## December 12, 2026 targeted practice update
+
+- Reproduced three issues in an isolated Edge session. Four immediate successful ratings increased the interval from 2 to 16 days. Saving an unchanged card reset it to zero. A background refresh removed focus from the recall field.
+- Early practice now preserves or shortens the next interval. Unchanged edits preserve the schedule. Current-card refreshes keep the active text field, and switching cards keeps separate drafts until rating, editing, deletion or page reload.
+- Added local self-rating history, a rolling seven-day summary, priority for difficult due cards and bounded practice rounds for weak cards, saved mistakes and search matches. No historical ratings are inferred from existing schedules.
+- Added literal search across journal questions and answers, with matching filtered PDF export and search terms kept out of URLs. Knowledge Map concept details can prefill an editable card or quiz setup.
+- Short Qwen 3.5 review feedback now asks for a judgment, explanation and transfer question. The final local browser run returned Chinese feedback in 3.2 and 1.8 seconds on two short examples. Timing varies with load, model and hardware.
+- Verified 63 Python tests, three JavaScript suites, frontend syntax and dependency consistency. Edge checks included 320px layouts in both languages, focused draft refresh, scoped rounds, quiz recovery and four saved mistakes from a live five-question quiz. A live answer from the sample notes was found by search and exported to a PDF containing its source filename. Concept actions used controlled map data. Browser tests used temporary SQLite copies.
 
 ## December 12, 2026 usability pass
 

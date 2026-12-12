@@ -45,6 +45,9 @@ let fail = false;
 let delayTopic = false;
 let releaseTopic;
 const context = vm.createContext({
+    addStudyActions(container, question, answer, source) {
+        container.studyActions = {question, answer, source};
+    },
     console, AbortController, Set, Map,
     document: { querySelector: element, createElement: () => new Element(), querySelectorAll: () => modeButtons },
     window: { setTimeout, clearTimeout, requestAnimationFrame: (callback) => callback() },
@@ -110,6 +113,8 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
     assert.ok(element("#mapDetailContent").textContent.includes("<script>alert(1)</script>"));
     assert.ok(element("#mapDetailContent").textContent.includes("中文 definition"));
     assert.equal(run("mapState.detail.relatedCount"), 3);
+    assert.equal(element("#mapDetailContent").studyActions.source, "map");
+    assert.equal(element("#mapDetailContent").studyActions.answer, run("mapState.detail.definition"));
     assert.equal(requests.filter((path) => path.endsWith("/sources")).length, 0);
     console.log("PASS cycle/ambiguous-parent safety, collapsed branch reveal, Chinese alias search and safe API details");
 

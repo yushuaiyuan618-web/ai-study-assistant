@@ -94,6 +94,29 @@ assert.equal(elements.get("reviewWarning").hidden, false);
 assert.equal(elements.get("recall").value, "offline attempt");
 console.log("PASS network errors keep the current review draft");
 
+run(`
+    reviewFailed = false;
+    reviewCards = [sample,
+        {...sample, id: "hard", weekly_attempts: 2, weekly_struggles: 1, last_grade: "hard"},
+        {...sample, id: "miss", weekly_attempts: 1, weekly_struggles: 1, last_grade: "again"}];
+    activeCard = null;
+    renderReview();
+`);
+assert.equal(run("activeCard.id"), "miss");
+assert.match(elements.get("reviewStats").textContent, /自评 3 次.*记住了 1 次/);
+elements.get("recall").value = "try again";
+elements.get("recall").oninput();
+elements.get("reviewShortcuts").children[0].click();
+assert.equal(run("reviewRound.ids.join(',')"), "miss,hard");
+run("startRound('singleCard', [reviewCards[0]])");
+assert.equal(elements.get("recall").value, "");
+run("startRound()");
+assert.equal(elements.get("recall").value, "try again");
+run("startRound('matches', [sample]); reviewRound.ids.shift(); renderReview();");
+assert.equal(elements.get("practice").children[0].textContent, "已完成本轮复习");
+assert.equal(run("ratingButtons({...sample, due: Date.now()/1000 + 100}).children[2].textContent"), "记住了 · 时间不变");
+console.log("PASS priority, weekly ratings, scoped rounds, early practice and returning to a draft");
+
 const storage = new Map();
 context.sessionStorage = {
     setItem: (key, value) => storage.set(key, value),

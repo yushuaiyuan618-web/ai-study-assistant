@@ -183,9 +183,17 @@
                 <div class="review-wrap">
                     <header class="study-row"><h2 data-i18n="review"></h2><button class="secondary" id="createCard" data-i18n="createCard"></button></header>
                     <p class="muted" data-i18n="reviewIntro"></p>
+                    <div id="reviewSummary" class="study-row" hidden>
+                        <span id="reviewStats"></span>
+                        <div id="reviewShortcuts" class="study-actions"></div>
+                    </div>
                     <p id="reviewWarning" class="muted" role="status" hidden><span data-i18n="reviewOffline"></span> <button id="refreshReview" class="text-link" data-i18n="retry"></button></p>
                     <div id="practice"></div>
-                    <header class="study-row"><h3 id="deckTitle"></h3><input type="search" id="cardSearch" data-i18n-placeholder="findCard" data-i18n-aria-label="findCard"></header>
+                    <header class="study-row">
+                        <h3 id="deckTitle"></h3>
+                        <input type="search" id="cardSearch" data-i18n-placeholder="findCard" data-i18n-aria-label="findCard">
+                        <button class="text-link" id="practiceMatches" hidden></button>
+                    </header>
                     <div id="deck"></div>
                     <button id="moreCards" type="button" class="secondary" data-i18n="showMore" hidden></button>
                 </div>
@@ -193,6 +201,7 @@
             <dialog id="cardDialog" aria-labelledby="cardTitle">
                 <form id="cardForm">
                     <h3 id="cardTitle"></h3>
+                    <p class="muted" id="editHint" data-i18n="editHint" hidden></p>
                     <label><span data-i18n="front"></span><textarea id="front" rows="3" required maxlength="50000"></textarea></label>
                     <label><span data-i18n="back"></span><textarea id="back" rows="6" required maxlength="50000"></textarea></label>
                     <p id="cardError" role="alert"></p>
@@ -637,6 +646,9 @@
                         <div><dt data-i18n="journalStarred">Important difficulties</dt><dd id="journalStarred">0</dd></div>
                     </dl>
                     <form class="journal-filters" id="journalFilters">
+                        <label class="journal-search"><span data-i18n="journalSearch">Find in questions and answers</span>
+                            <input type="search" id="journalSearch" maxlength="200" autocomplete="off">
+                        </label>
                         <label><span data-i18n="journalShow">Show</span>
                             <select id="journalKind">
                                 <option value="all" data-i18n="journalAll">All records</option>

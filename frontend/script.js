@@ -587,6 +587,7 @@ function setActiveView(view, entryId = null) {
         loadRecent();
         loadCards();
     } else if (view === "review") {
+        if (reviewRound && !reviewRound.ids.length) reviewRound = null;
         renderReview();
         loadCards();
     }

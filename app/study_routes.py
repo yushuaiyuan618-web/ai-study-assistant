@@ -20,7 +20,7 @@ CardText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1,
 class Card(BaseModel):
     question: CardText
     answer: CardText
-    source: Literal["manual", "quiz", "chat", "explain", "rag", "journal"] = "manual"
+    source: Literal["manual", "quiz", "chat", "explain", "rag", "journal", "map"] = "manual"
 
 
 class CardEdit(Card):
@@ -44,7 +44,21 @@ def review_delay(grade, previous_days):
 @router.get("/cards")
 def list_cards():
     with journal._connection() as db:
-        return [dict(row) for row in db.execute("SELECT * FROM review_cards ORDER BY due, rowid")]
+        rows = db.execute(
+            """WITH week AS (
+                   SELECT card_id, COUNT(*) AS attempts, SUM(grade != 'good') AS struggles
+                   FROM review_events WHERE reviewed_at >= ? GROUP BY card_id
+               )
+               SELECT c.*, last.grade AS last_grade,
+                      COALESCE(week.attempts, 0) AS weekly_attempts,
+                      COALESCE(week.struggles, 0) AS weekly_struggles
+               FROM review_cards c
+               LEFT JOIN review_events last ON last.card_id = c.id AND last.revision = c.revision
+               LEFT JOIN week ON week.card_id = c.id
+               ORDER BY c.due, c.rowid""",
+            (int(time.time()) - 7 * 86400,),
+        )
+        return [dict(row) for row in rows]
 
 
 @router.post("/cards")
@@ -79,20 +93,33 @@ def rate_card(card_id: str, rating: Rating):
     with journal._connection() as db:
         db.execute("BEGIN IMMEDIATE")
         card = require_card(db, card_id, rating.revision)
+        now = int(time.time())
         delay = review_delay(rating.grade, card["interval_days"])
-        due = int(time.time()) + delay
+        due, days = now + delay, delay // 86400
+        # Extra practice may bring a review forward, never postpone it.
+        if now < card["due"]:
+            if rating.grade == "good":
+                due, days = card["due"], card["interval_days"]
+            else:
+                due, days = min(due, card["due"]), min(days, card["interval_days"])
+        db.execute(
+            "INSERT INTO review_events (card_id, revision, reviewed_at, grade) VALUES (?, ?, ?, ?)",
+            (card_id, rating.revision + 1, now, rating.grade),
+        )
         db.execute(
             """UPDATE review_cards SET due = ?, interval_days = ?, revision = revision + 1
-               WHERE id = ?""", (due, delay // 86400, card_id),
+               WHERE id = ?""", (due, days, card_id),
         )
-        return {"due": due, "interval_days": delay // 86400}
+        return {"due": due, "interval_days": days}
 
 
 @router.put("/cards/{card_id}")
 def update_card(card_id: str, card: CardEdit):
     with journal._connection() as db:
         db.execute("BEGIN IMMEDIATE")
-        require_card(db, card_id, card.revision)
+        previous = require_card(db, card_id, card.revision)
+        if (previous["question"], previous["answer"]) == (card.question, card.answer):
+            return {"updated": False}
         changed = db.execute(
             """UPDATE OR IGNORE review_cards SET question = ?, answer = ?, due = ?,
                interval_days = 0, revision = revision + 1 WHERE id = ?""",
@@ -100,6 +127,7 @@ def update_card(card_id: str, card: CardEdit):
         )
         if not changed.rowcount:
             raise HTTPException(409, "duplicate_card")
+        db.execute("DELETE FROM review_events WHERE card_id = ?", (card_id,))
         return {"updated": True}
 
 

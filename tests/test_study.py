@@ -6,8 +6,9 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from fastapi.testclient import TestClient
+from openai import APIStatusError
 
-from app import journal_service as journal
+from app import ai_service, journal_service as journal
 from app.ai_service import AIConnectionError, GeneratedQuizQuestion, clean_generated_quiz_text, generate_quiz
 from app.main import app
 from app.study_routes import review_delay
@@ -47,16 +48,65 @@ class StudyTests(unittest.TestCase):
         self.client.post(self.cards, json=[self.card])
         card = self.client.get(self.cards).json()[0]
         url = self.cards + "/" + card["id"] + "/rate"
-        with patch("app.study_routes.time.time", return_value=2000000000):
+        with patch("app.study_routes.time.time", return_value=2000000000) as clock:
             for revision, (grade, delay) in enumerate([
                 ("good", 172800), ("good", 345600), ("again", 600), ("hard", 86400)
             ]):
                 rating = {"grade": grade, "revision": revision}
                 response = self.client.post(url, json=rating)
-                self.assertEqual(response.json()["due"], 2000000000 + delay)
+                self.assertEqual(response.json()["due"], clock.return_value + delay)
                 self.assertEqual(self.client.post(url, json=rating).status_code, 409)
                 self.assertEqual(self.client.get(self.cards).json()[0]["interval_days"], delay // 86400)
+                clock.return_value += delay
         self.assertEqual(review_delay("good", 64), 90 * 86400)
+
+    def test_early_practice_cannot_delay_review_or_inflate_interval(self):
+        self.client.post(self.cards, json=[self.card])
+        card = self.client.get(self.cards).json()[0]
+        url = self.cards + "/" + card["id"] + "/rate"
+        with patch("app.study_routes.time.time", return_value=card["due"]) as clock:
+            for revision, (grade, delay) in enumerate([
+                ("good", 172800), ("good", 172800), ("hard", 86402),
+                ("again", 603), ("good", 603), ("hard", 603)
+            ]):
+                rating = {"grade": grade, "revision": revision}
+                self.assertEqual(self.client.post(url, json=rating).json()["due"], card["due"] + delay)
+                self.assertEqual(self.client.post(url, json=rating).status_code, 409)
+                clock.return_value += 1
+            latest = self.client.get(self.cards).json()[0]
+            self.assertEqual(latest["interval_days"], 0)
+            self.assertEqual(latest["weekly_attempts"], 6)
+            self.assertEqual(latest["weekly_struggles"], 3)
+            clock.return_value += 7 * 86400
+            latest = self.client.get(self.cards).json()[0]
+            self.assertEqual(latest["weekly_attempts"], 0)
+            self.assertEqual(latest["last_grade"], "hard")
+
+    def test_review_history_follows_card_content(self):
+        self.client.post(self.cards, json=[dict(self.card, source="map")])
+        card = self.client.get(self.cards).json()[0]
+        url = self.cards + "/" + card["id"]
+        self.client.post(url + "/rate", json={"grade": "good", "revision": 0})
+        rated = self.client.get(self.cards).json()[0]
+        self.assertFalse(self.client.put(url, json=rated).json()["updated"])
+        self.assertEqual(self.client.get(self.cards).json()[0], rated)
+        self.assertTrue(self.client.put(url, json=dict(rated, answer="Edited")).json()["updated"])
+        changed = self.client.get(self.cards).json()[0]
+        self.assertEqual(changed["weekly_attempts"], 0)
+        self.assertIsNone(changed["last_grade"])
+        self.client.post(url + "/rate", json={"grade": "hard", "revision": 2})
+        self.assertEqual(self.client.delete(url + "?revision=3").status_code, 200)
+        with journal._connection() as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM review_events").fetchone()[0], 0)
+
+    def test_existing_card_keeps_due_date_without_invented_history(self):
+        self.client.post(self.cards, json=[self.card])
+        with journal._connection() as db:
+            db.execute("DROP TABLE review_events")
+            db.execute("UPDATE review_cards SET revision = 4, due = 2000000000, interval_days = 8")
+        card = self.client.get(self.cards).json()[0]
+        self.assertEqual((card["revision"], card["due"], card["interval_days"]), (4, 2000000000, 8))
+        self.assertEqual((card["last_grade"], card["weekly_attempts"]), (None, 0))
 
     def test_edit_delete_and_conflict(self):
         self.client.post(self.cards, json=[self.card, dict(self.card, question="What?")])
@@ -88,6 +138,18 @@ class StudyTests(unittest.TestCase):
             self.assertEqual(self.client.post(url, json=body).status_code, 503)
         self.assertEqual(self.client.get(self.cards).json(), [card])
         self.assertEqual(journal.list_entries()["stats"]["total"], 0)
+
+    def test_quick_feedback_falls_back_and_does_not_change_chat(self):
+        client = MagicMock()
+        create = client.responses.create
+        unsupported = APIStatusError("unsupported", response=MagicMock(status_code=400), body=None)
+        create.side_effect = [unsupported, MagicMock(output_text="Hint"), MagicMock(output_text="Answer")]
+        with patch("app.ai_service._create_client", return_value=(client, "local", "qwen3.5:4b")):
+            self.assertEqual(ai_service.review_attempt("Why?", "Reason", "Attempt", "en"), "Hint")
+            self.assertEqual(ai_service.generate_reply("Why?", "en"), "Answer")
+        self.assertEqual(create.call_args_list[0].kwargs["reasoning"], {"effort": "none"})
+        self.assertNotIn("reasoning", create.call_args_list[1].kwargs)
+        self.assertNotIn("reasoning", create.call_args_list[2].kwargs)
 
     def test_duplicate_quiz_questions_trigger_a_different_retry_prompt(self):
         def response(duplicate):

@@ -102,6 +102,8 @@ Answer questions 2 and 4, refresh, then choose **Continue quiz** on Study Home. 
 
 Choose **Save mistakes** if the quiz has missed questions. Open **Review Cards**, write an answer from memory, and optionally choose **Check my reasoning**. Compare with **Show answer** and choose a rating. Refresh and verify the due count and next review time. You can also create and review cards manually with Ollama stopped.
 
+Rate one card **Forgot** and another **Unsure**. Choose **Focus on weak cards** and check that the forgotten card appears first. Rate it **Got it** before the ten minutes are up and check that its due date stays the same. Search for a term in the deck, choose **Practice matches** and verify the round ends without adding unrelated cards.
+
 ### 4. Study Plan
 
 - Goal: `Learn machine learning fundamentals`
@@ -132,7 +134,7 @@ For an unrelated question, the app should say that the selected material does no
 
 1. Open **Learning Journal** and check that automatic recording is enabled.
 2. Generate an answer in **AI Chat**, **Explain**, or **Documents**, then return to the journal and expand the new entry.
-3. Star the entry, select the **Important difficulties** filter, and export the current filter with **Export PDF**.
+3. Star the entry, search for a phrase from the answer, select **Important difficulties** and export the current filter with **Export PDF**. Reset the filters to see all entries again.
 
 The expanded entry shows the original question and answer. The PDF includes the starred entry and, for a grounded document answer, its source information. [Learning Journal checks](LEARNING_JOURNAL.md)
 
@@ -141,6 +143,7 @@ The expanded entry shows the original question and answer. The PDF includes the 
 1. With journal recording enabled, ask a focused question in **Explain**, such as `How does learning rate affect gradient descent?`
 2. Let foreground generation finish and give the background worker time to process the journal entry. Open **Knowledge Map** and select **Refresh data**.
 3. Select an available topic, inspect a concept in **Mind Map**, then switch to **Knowledge Graph**. Try searching by concept name or keyword.
+4. Select **+ Review card** in the concept details and check the editable name and definition. **Quiz me** should open quiz setup with the concept name.
 
 A new database starts with an empty map. Relationships appear when the engine finds support in the recorded material. [Knowledge Map checks](KNOWLEDGE_MAP.md)
 

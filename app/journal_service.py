@@ -52,6 +52,14 @@ def _connection():
                 UNIQUE(question, answer)
             );
             CREATE INDEX IF NOT EXISTS review_due ON review_cards(due);
+            CREATE TABLE IF NOT EXISTS review_events (
+                card_id TEXT NOT NULL REFERENCES review_cards(id) ON DELETE CASCADE,
+                revision INTEGER NOT NULL,
+                reviewed_at INTEGER NOT NULL,
+                grade TEXT NOT NULL CHECK (grade IN ('again', 'hard', 'good')),
+                PRIMARY KEY (card_id, revision)
+            );
+            CREATE INDEX IF NOT EXISTS review_time ON review_events(reviewed_at);
             CREATE TABLE IF NOT EXISTS study_plan (
                 slot INTEGER PRIMARY KEY CHECK (slot = 1),
                 id TEXT NOT NULL,
@@ -114,7 +122,7 @@ def record_answer(question, answer, module, sources=None):
         return "error"
 
 
-def _filters(kind, start, end):
+def _filters(kind, start, end, search):
     clauses, values = [], []
     if kind in ("starred", "normal"):
         clauses.append("starred = ?")
@@ -125,6 +133,9 @@ def _filters(kind, start, end):
     if end is not None:
         clauses.append("created_at < ?")
         values.append(end.astimezone(timezone.utc).isoformat())
+    if search:
+        clauses.append("(instr(casefold(question), ?) OR instr(casefold(answer), ?))")
+        values.extend([search.casefold(), search.casefold()])
     return (" WHERE " + " AND ".join(clauses) if clauses else ""), values
 
 
@@ -135,12 +146,13 @@ def _entry(row):
     return entry
 
 
-def list_entries(kind="all", start=None, end=None, order="newest", limit=50, offset=0):
-    where, values = _filters(kind, start, end)
+def list_entries(kind="all", start=None, end=None, order="newest", limit=50, offset=0, search=""):
+    where, values = _filters(kind, start, end, search.strip())
     # Only these two constants become SQL syntax; all user data uses placeholders.
     direction = "ASC" if order == "oldest" else "DESC"
     query = f"SELECT * FROM journal_entries{where} ORDER BY created_at {direction}, id {direction}"
     with _connection() as connection:
+        connection.create_function("casefold", 1, str.casefold)
         counts = connection.execute(
             "SELECT COUNT(*) AS total, COALESCE(SUM(starred), 0) AS starred FROM journal_entries"
         ).fetchone()

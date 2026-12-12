@@ -120,6 +120,28 @@ class LearningJournalTests(unittest.TestCase):
         self.assertEqual(self.client.delete(f"/api/journal/{entry_id}").status_code, 200)
         self.assertEqual(self.client.delete(f"/api/journal/{entry_id}").status_code, 404)
 
+    def test_search_questions_answers_and_filtered_pdf(self):
+        journal.record_answer("Straße", "比例 10%_ 分析", "chat")
+        journal.set_starred(self.records()["entries"][0]["id"], True)
+        journal.record_answer("Second", "STRASSE", "explain")
+        journal.record_answer("Excluded", "100 percent", "chat")
+        url = "/api/journal/search"
+        body = {"search": " strasse "}
+        data = self.client.post(url + "?limit=1&offset=1", json=body).json()
+        self.assertEqual(data["filtered_count"], 2)
+        self.assertEqual(data["stats"]["total"], 3)
+        self.assertEqual(data["entries"][0]["question"], "Straße")
+        for term in ["比例", "%_", "STRASSE"]:
+            data = self.client.post(url + "?kind=starred", json={"search": term}).json()
+            self.assertEqual(data["filtered_count"], 1)
+        for term in [" ", "a" * 201]:
+            self.assertEqual(self.client.post(url, json={"search": term}).status_code, 422)
+        pdf = self.client.post("/api/journal/export/search?kind=normal", json=body)
+        self.assertEqual(pdf.headers["Cache-Control"], "no-store")
+        text = "".join(page.extract_text() for page in PdfReader(BytesIO(pdf.content)).pages)
+        self.assertIn("Second", text)
+        self.assertNotIn("Excluded", text)
+
     def test_delete_all_requires_confirmation_and_preserves_setting(self):
         journal.record_answer("question", "answer", "chat")
         self.client.put("/api/journal/settings", json={"auto_record": False})

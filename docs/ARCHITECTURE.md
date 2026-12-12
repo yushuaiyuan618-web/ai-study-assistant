@@ -82,14 +82,15 @@ Important state boundaries:
 | `GET/PUT /api/study/plan` | Read or replace one plan | SQLite, replacement requires matching previous ID |
 | `PATCH/DELETE /api/study/plan/{id}` | Toggle one task or clear the plan | SQLite, checks day and task bounds |
 | `GET/POST /api/study/cards` | List by due date or add up to five cards | SQLite, identical question and answer pairs are skipped |
-| `PUT/DELETE /api/study/cards/{id}` | Edit or delete a card | Requires a matching revision, edits reset the schedule |
-| `POST /api/study/cards/{id}/rate` | Schedule the next review | Transaction checks revision and updates interval |
+| `PUT/DELETE /api/study/cards/{id}` | Edit or delete a card | Requires a matching revision, content changes reset ratings and schedule |
+| `POST /api/study/cards/{id}/rate` | Schedule the next review | One transaction checks revision, appends a rating and updates the interval |
 | `POST /api/study/feedback` | Compare a draft to a saved card with local Qwen | Reads the card, leaves the schedule and journal unchanged |
 | `POST /api/documents/upload` | Parse, chunk, and embed a document | Temporary process memory |
 | `GET /api/documents` | Return ready previews and the count still being indexed | Reads current process memory, no response caching |
 | `POST /api/documents/ask` | Search temporary indexes and generate a grounded answer | Successful Q&A is eligible for journal capture |
 | `DELETE /api/documents/{id}` | Remove document and index | Deletes temporary state |
 | `/api/journal/*` | Manage journal entries, settings, and PDF export | Local SQLite journal and settings |
+| `POST /api/journal/search`, `POST /api/journal/export/search` | Pass up to 200 characters in the JSON field `search` | Literal Unicode case-insensitive substring match on questions and answers, combined with existing filters before pagination |
 | `/api/knowledge/*` | Read processing status, topics, concepts, and relations | Local SQLite knowledge data |
 
 FastAPI serves the static frontend after registering all API routes.
@@ -212,7 +213,9 @@ The Knowledge Map reads stored topics and relationships through the knowledge AP
 | Extraction jobs, topics, concepts, and relationship evidence | Local SQLite | Across restarts |
 | Knowledge Map search, collapse, and dragged positions | Browser memory | Until page refresh |
 
-The single-user app keeps one active plan. Task days start at 1 and task indexes start at 0. A stale plan ID or card revision returns HTTP 409. Review cards are independent of journal capture. Each rating is relative to the current time, including early practice. AI feedback reads the first 2,000 question characters, first 4,000 reference characters and up to 2,000 draft characters.
+The single-user app keeps one active plan. Task days start at 1 and task indexes start at 0. A stale plan ID or card revision returns HTTP 409. Review cards are independent of journal capture. AI feedback reads the first 2,000 question characters, first 4,000 reference characters and up to 2,000 draft characters. Short Qwen 3.5 feedback requests disable extended reasoning, with a retry using default settings on HTTP 400 or 422.
+
+`review_events` stores the resulting card revision, rating and Unix timestamp. The app reads the last rating and seven-day counts per card. It creates the table on first connection without inferring prior ratings. The due queue prioritizes Forgot, then Unsure, with recent difficult attempts and due time breaking ties. Extra practice cannot delay the next review. Saving unchanged text preserves history and revision. Changing the text clears that card’s history, and deletion cascades. Draft text and targeted round membership stay in page memory.
 
 ## Security and Trust Boundaries
 

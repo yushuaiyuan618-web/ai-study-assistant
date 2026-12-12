@@ -2,7 +2,7 @@ import logging
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from pydantic import AwareDatetime, BaseModel, StrictBool
+from pydantic import AwareDatetime, BaseModel, StrictBool, StringConstraints
 
 from app import journal_service
 from app.journal_pdf import generate_journal_pdf
@@ -32,6 +32,10 @@ class JournalStarRequest(BaseModel):
 
 class JournalClearRequest(BaseModel):
     confirmed: Literal[True]
+
+
+class JournalSearch(BaseModel):
+    search: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 
 
 def journal_filters(
@@ -70,6 +74,30 @@ def export_journal(
     language: Literal["en", "zh"] = "en",
     utc_offset: Annotated[int, Query(ge=-840, le=840)] = 0,
 ):
+    return journal_pdf(filters, language, utc_offset)
+
+
+@router.post("/search")
+def search_journal(
+    request: JournalSearch,
+    filters: Annotated[dict, Depends(journal_filters)],
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+):
+    return journal_service.list_entries(**filters, search=request.search, limit=limit, offset=offset)
+
+
+@router.post("/export/search")
+def export_search(
+    request: JournalSearch,
+    filters: Annotated[dict, Depends(journal_filters)],
+    language: Literal["en", "zh"] = "en",
+    utc_offset: Annotated[int, Query(ge=-840, le=840)] = 0,
+):
+    return journal_pdf({**filters, "search": request.search}, language, utc_offset)
+
+
+def journal_pdf(filters, language, utc_offset):
     entries = journal_service.list_entries(**filters, limit=None)["entries"]
     if not entries:
         raise HTTPException(status_code=400, detail="journal_empty")
