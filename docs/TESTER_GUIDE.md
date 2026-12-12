@@ -72,6 +72,8 @@ The first request can be slower while Ollama loads a model.
 
 ## Suggested Walkthrough
 
+Start on **Study Home**. With an empty journal, choose a sample question. After a successful recorded answer, return home and open the recent question to see the matching journal entry.
+
 ### 1. AI Chat
 
 Ask:
@@ -98,6 +100,8 @@ Expected: a focused explanation with a concrete example.
 
 Expected: exactly five questions with four options each. Submit all answers to see deterministic scoring and explanations.
 
+Choose **Save mistakes** if the quiz has missed questions. Open **Review Cards**, write an answer from memory, and optionally choose **Check my reasoning**. Compare with **Show answer** and choose a rating. Refresh and verify the due count and next review time. You can also create and review cards manually with Ollama stopped.
+
 ### 4. Study Plan
 
 - Goal: `Learn machine learning fundamentals`
@@ -106,6 +110,8 @@ Expected: exactly five questions with four options each. Submit all answers to s
 - Duration: **7 Days**
 
 Expected: seven chronological days with concrete tasks, time estimates, and daily outcomes. A 30-day plan takes longer to generate.
+
+Check a task, reload the page and click the plan on Study Home. Verify that the first unchecked task is in view and the completed task is still checked. Use **Quiz me** on a day to copy its focus to the quiz form.
 
 ### 5. Documents and Local RAG
 

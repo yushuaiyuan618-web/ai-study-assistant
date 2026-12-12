@@ -2,6 +2,19 @@
 
 AI Study Assistant is a bilingual, local-first learning web application. It combines an AI tutor, quizzes, study plans, and document-grounded answers with a persistent learning journal and an interactive knowledge map. Generation and embeddings run locally through Ollama.
 
+![Study Home showing a binary search plan and five cards due for review](docs/study-home.png)
+
+## What's new · December 12, 2026
+
+**自主学习更新**　从学习首页提问、继续上次的计划，或复习到期卡片。做完测验可以一次收藏错题。复习时先用自己的话作答，再选择 AI 点评、查看参考答案，并根据记忆情况安排下次复习。学习计划和任务进度保存在本机。
+
+1. **Start on Study Home.** Ask a question, open a recent journal entry, or jump to the next unchecked task. The desktop sidebar includes a 25-minute focus timer.
+2. **Practice a concept.** Choose **Quiz me** below an explanation, answer, journal entry, or plan day. After submission, **Save mistakes** copies missed questions, options and worked answers into your deck. Identical cards are skipped.
+3. **Recall before revealing.** Write an answer in **Review Cards**. Optionally choose **Check my reasoning** for feedback and a follow-up question. Reveal the answer and rate your recall. Forgot schedules another try in ten minutes, Unsure in one day, and Got it in two days or twice the previous interval, up to 90 days.
+4. **Pick up tomorrow.** The app stores one active plan and its checklist in local SQLite. Creating a replacement asks for confirmation and keeps your old plan until the new one saves. Review cards are separate copies. Deleting a journal entry leaves its saved cards intact.
+
+Manual cards, self-rating and saved checklists work without a running model. AI feedback is optional and can be wrong. The app keeps recall drafts and feedback out of the journal and does not use them to grade cards automatically.
+
 ## Why I Built This
 
 This project explores practical AI in education beyond generic chat. It combines focused learning workflows with local model inference, safe structured outputs, and document-grounded question answering. The architecture also provides a compact way to learn the engineering behind local LLM applications and RAG while keeping the system understandable enough to inspect end to end.
@@ -36,6 +49,7 @@ No OpenAI, Claude, or Gemini API key is required. The OpenAI Python SDK is used 
 ```mermaid
 flowchart LR
     Browser[Browser<br/>HTML, CSS, Vanilla JS] -->|HTTP / JSON| API[FastAPI API]
+    API -->|review cards and plan progress| SQLite
 
     API --> AI[AI Service]
     AI -->|generation| Qwen[Ollama<br/>qwen3.5:4b]
@@ -88,7 +102,7 @@ Only retrieved excerpts are sent to the generation model. If no chunk passes the
 | Local embeddings | Ollama, BGE-M3 |
 | Retrieval | semantic-text-splitter, NumPy cosine similarity |
 | Document parsing | pypdf, local UTF-8 text parsing |
-| Journal and knowledge storage | SQLite via Python's `sqlite3` |
+| Journal, knowledge, review and plan storage | SQLite via Python's `sqlite3` |
 | Journal PDF export | ReportLab and an embedded Noto Sans SC font |
 | Model client | OpenAI Python SDK against local Ollama only |
 | Development server | Uvicorn |
@@ -102,12 +116,15 @@ app/
 ├── document_service.py   # Safe PDF/TXT/MD parsing and temporary documents
 ├── rag_service.py        # Chunking, indexing, retrieval, and source metadata
 ├── journal_*.py          # Journal routes, storage, and PDF export
+├── study_routes.py       # Review scheduling and plan progress
 └── knowledge_*.py        # Background extraction, storage, and read APIs
 frontend/
 ├── index.html            # Semantic application views
 ├── style.css             # Responsive product layout
 ├── script.js             # Bilingual UI, API calls, state, and safe rendering
 ├── journal.js            # Journal controls and PDF export
+├── study.js, study.css   # Study Home, focus timer and shared actions
+├── review.js, plan.js    # Recall practice and task checklists
 └── knowledge-map.js      # Mind map and knowledge graph interactions
 docs/                     # Architecture, testing, deployment, and portfolio notes
 examples/                 # Non-sensitive sample material for RAG testing
@@ -231,7 +248,7 @@ See [Open-Source Acknowledgements](docs/OPEN_SOURCE.md) for licenses and links.
 ## Current Limitations
 
 - Ollama and both models must be installed locally; speed depends on the user's hardware.
-- Refreshing the page clears active chat context and study plans. Restarting FastAPI clears unfinished quizzes, uploaded documents, and their indexes. Saved journal entries and extracted knowledge stay in `data/learning_journal.sqlite3`.
+- Refreshing clears active chat context, recall drafts, the timer and unfinished quizzes. Restarting FastAPI clears uploaded documents, their indexes and unfinished quiz keys. Review cards, the current plan, journal and extracted knowledge stay in `data/learning_journal.sqlite3`.
 - PDF support extracts embedded text only; scanned/image-only PDFs require OCR, which is not included.
 - Uploads are limited to PDF, UTF-8 TXT, and Markdown, with at most 10 temporary documents of 10 MB each.
 - Retrieval uses an exact in-memory search and has not been benchmarked for production-scale corpora.

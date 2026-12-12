@@ -7,7 +7,7 @@ AI Study Assistant is a single-process FastAPI application with a static HTML/CS
 ```mermaid
 flowchart TB
     subgraph Browser
-        Views[Chat / Explain / Quiz / Study Plan / Documents / Learning Journal / Knowledge Map]
+        Views[Study Home / Chat / Explain / Quiz / Review / Study Plan / Documents / Learning Journal / Knowledge Map]
         FrontState[View state, language, chat history]
         SafeRender[DOM-based text and Markdown rendering]
         Views <--> FrontState
@@ -28,6 +28,7 @@ flowchart TB
         SQLite[(Local SQLite database)]
 
         Routes --> AIService
+        Routes <-->|Cards and plan tasks| SQLite
         Routes --> DocumentService
         Routes --> RAGService
         Routes <--> QuizStore
@@ -55,7 +56,7 @@ flowchart TB
 
 ## Frontend
 
-`frontend/index.html` contains seven semantic views in one application shell. `frontend/script.js` switches views without reloading, maintains isolated feature state, translates UI strings, and calls the FastAPI endpoints. `frontend/journal.js` manages journal controls and exports. `frontend/knowledge-map.js` uses locally bundled Cytoscape.js to render the Mind Map and Knowledge Graph. `frontend/style.css` constrains the app to the viewport so the header/sidebar remain stable while only the active view scrolls.
+`frontend/index.html` contains nine views. `frontend/script.js` handles navigation, language and safe rendering. `study.js` connects the dashboard and shared actions to `review.js` and `plan.js`. `journal.js` manages learning records and PDF export. `knowledge-map.js` uses locally bundled Cytoscape.js. The active view scrolls independently of the header.
 
 Important state boundaries:
 
@@ -77,6 +78,12 @@ Important state boundaries:
 | `POST /api/quiz/generate` | Generate and validate five questions | Answer key stored temporarily |
 | `POST /api/quiz/submit` | Deterministic Python scoring | Quiz removed after submission |
 | `POST /api/study-plan` | Generate and validate a 7/30-day plan | None on backend |
+| `GET/PUT /api/study/plan` | Read or replace one plan | SQLite, replacement requires matching previous ID |
+| `PATCH/DELETE /api/study/plan/{id}` | Toggle one task or clear the plan | SQLite, checks day and task bounds |
+| `GET/POST /api/study/cards` | List by due date or add up to five cards | SQLite, identical question and answer pairs are skipped |
+| `PUT/DELETE /api/study/cards/{id}` | Edit or delete a card | Requires a matching revision, edits reset the schedule |
+| `POST /api/study/cards/{id}/rate` | Schedule the next review | Transaction checks revision and updates interval |
+| `POST /api/study/feedback` | Compare a draft to a saved card with local Qwen | Reads the card, leaves the schedule and journal unchanged |
 | `POST /api/documents/upload` | Parse, chunk, and embed a document | Temporary process memory |
 | `POST /api/documents/ask` | Search temporary indexes and generate a grounded answer | Successful Q&A is eligible for journal capture |
 | `DELETE /api/documents/{id}` | Remove document and index | Deletes temporary state |
@@ -191,14 +198,15 @@ The Knowledge Map reads stored topics and relationships through the knowledge AP
 | Chat messages/context | Browser memory | Until page refresh |
 | Explain result | Browser memory/DOM | Until page refresh |
 | Quiz answer keys | FastAPI process dictionary | Until submission or restart |
-| Generated Study Plan | Browser memory/DOM | Until page refresh |
+| Active plan, checklist, review cards and due times | Local SQLite | Across restarts |
+| Recall draft, optional feedback and focus timer | Browser memory | Temporary, cleared on reload |
 | Parsed documents | FastAPI process dictionary | Until deletion or restart |
 | Chunks and embeddings | FastAPI process dictionary | Until deletion or restart |
 | Journal entries and auto-recording preference | Local SQLite | Across restarts |
 | Extraction jobs, topics, concepts, and relationship evidence | Local SQLite | Across restarts |
 | Knowledge Map search, collapse, and dragged positions | Browser memory | Until page refresh |
 
-This model is intentionally simple for v1 and is not suitable for multiple untrusted users on a shared public server.
+The single-user app keeps one active plan. Task days start at 1 and task indexes start at 0. A stale plan ID or card revision returns HTTP 409. Review cards are independent of journal capture. Each rating is relative to the current time, including early practice. AI feedback reads the first 2,000 question characters, first 4,000 reference characters and up to 2,000 draft characters.
 
 ## Security and Trust Boundaries
 

@@ -1,7 +1,17 @@
 # AI Study Assistant - Project Status
 
 ## Current Stage
-Step 15 interactive Knowledge Map complete and verified
+Step 16 self-study dashboard, review cards, local AI feedback and resumable plans complete and verified
+
+## December 12, 2026 update
+
+- Added bilingual Study Home with direct questions, working tool shortcuts, recent journal links, a desktop focus timer, due reviews and the next plan task.
+- Added local review cards from Chat, Explain, grounded document answers, journal entries, missed quiz questions and manual entry. Cards support editing, deletion, search, optional recall drafts, local feedback and self-rated scheduling.
+- Added one resumable 7/30-day plan, task-level progress and links from each day to Explain and Quiz. A failed generation leaves the saved plan intact.
+- Added two tables in the existing SQLite database. Card revisions and plan IDs protect against stale writes. Cards are independent of journal capture and deletion. No new dependency or cloud service is required.
+- Fixed multiline quiz options, two common JSON escape errors inside math, duplicate quiz questions, deterministic retries and an unsupported Markdown fence that could stall rendering.
+- Verified 53 Python tests, three JavaScript suites, syntax checks and dependency consistency. Edge checks covered all nine views in both languages at 360px and desktop workflows using temporary databases. Live Qwen generated a Chinese binary search answer, five graded questions, a seven-day plan and feedback on an incomplete recall attempt. Browser checks also used controlled responses for repeatable UI scenarios.
+- The README screenshot was captured from an isolated test database. User data and model files remain excluded from Git.
 
 ## Completed
 - Git repository initialized
@@ -191,7 +201,7 @@ Step 15 interactive Knowledge Map complete and verified
 - None
 
 ## Next Step
-- Manually accept Step 15 using `docs/KNOWLEDGE_MAP.md`; wait for explicit authorization before Step 16
+- Evaluate review usefulness and timing with learners using `docs/TESTER_GUIDE.md`.
 
 ## Important Decisions
 - Development will be incremental.
@@ -221,7 +231,7 @@ Step 15 interactive Knowledge Map complete and verified
 - Multiple-choice scoring is deterministic Python logic and does not make a second AI request.
 - Study Plan generation reuses the Quiz structured-output helper instead of adding another Ollama client.
 - Study Plan prompts and validation enforce the selected level, exact duration, and daily time ceiling.
-- Generated study plans exist only in the current page session and are not persisted.
+- The browser saves a validated generated plan through a separate API and retains one active plan across restarts.
 - Study Plan rendering uses DOM text content and never injects AI-generated HTML.
 - Document parsing is fully local and is intentionally separate from `ai_service.py`.
 - Research compared pypdf, PyMuPDF, and pdfplumber; pypdf was selected for its light pure-Python dependency, permissive license, and sufficient plain-text extraction.
@@ -265,14 +275,13 @@ Step 15 interactive Knowledge Map complete and verified
 - Background inference shares local hardware and cannot preempt an already-running Ollama call. A single Uvicorn process is recommended; foreground-idle accounting is process-local.
 - Knowledge extraction bounds each model input to 800 question characters, 2,200 answer characters and 12 existing topics; nodes have one primary topic, and incompatible embedding configurations fail safely pending a future reindexing tool.
 - Step 13 full Journal click/download acceptance still remains manual; Step 15 map interactions and desktop/mobile navigation were actually verified through the now-available Edge browser connection.
-- An existing Quiz validator rejects valid multiline code options as control characters. A real Python-loops test exposed this; a code-free conceptual Quiz passed. `app/ai_service.py` was left unchanged because fixing Quiz math/text validation is outside Step 13.
-- Portfolio screenshots are not committed and README has no screenshot section; Step 15 browser proof was captured only as an ignored local verification artifact.
+- AI feedback may be wrong and uses bounded card excerpts. Ratings are chosen by the learner. Recall drafts and feedback are temporary.
 - There is no public hosted demo; reviewers currently need local Ollama and both documented models.
 - A project-level license has not yet been selected; original code is not automatically available for reuse until the repository owner adds one.
 - Local quiz generation took roughly 10–20 seconds in warm-model tests and may be slower after a cold start.
 - Local 30-day Study Plan generation took roughly 60 seconds in the latest warm-model test and may be slower after a cold start.
 - Unfinished quizzes are intentionally lost when the FastAPI process restarts.
-- Generated study plans are intentionally lost when the page is refreshed.
+- Only one plan is stored. The current deck is loaded in full for local search and scheduling.
 - Uploaded documents are intentionally lost when the FastAPI process restarts.
 - RAG chunks and embeddings are intentionally lost when the FastAPI process restarts and are rebuilt only by uploading documents again.
 - The first `bge-m3` embedding or Qwen answer after a cold start may take longer while Ollama loads the model.
