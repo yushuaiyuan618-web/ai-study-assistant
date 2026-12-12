@@ -2,6 +2,7 @@ import logging
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
+from threading import Lock
 from uuid import uuid4
 
 from pypdf import PdfReader
@@ -53,6 +54,7 @@ class ParsedDocument:
 
 
 document_store: dict[str, ParsedDocument] = {}
+document_lock = Lock()
 
 
 class DocumentServiceError(Exception):
@@ -217,8 +219,17 @@ def create_document(filename, content_type, file_bytes):
         text=text,
         pages=pages,
     )
-    document_store[document.document_id] = document
+    # Parsing runs outside the lock. Recheck capacity before publishing concurrent uploads.
+    with document_lock:
+        if len(document_store) >= MAX_TEMPORARY_DOCUMENTS:
+            raise DocumentLimitReachedError()
+        document_store[document.document_id] = document
     return document
+
+
+def list_documents():
+    with document_lock:
+        return list(document_store.values())
 
 
 def get_document(document_id):
@@ -226,7 +237,8 @@ def get_document(document_id):
 
 
 def remove_document(document_id):
-    document = document_store.pop(document_id, None)
+    with document_lock:
+        document = document_store.pop(document_id, None)
     if document is None:
         raise DocumentNotFoundError()
     return document

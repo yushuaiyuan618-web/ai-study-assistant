@@ -85,7 +85,7 @@ def rate_card(card_id: str, rating: Rating):
             """UPDATE review_cards SET due = ?, interval_days = ?, revision = revision + 1
                WHERE id = ?""", (due, delay // 86400, card_id),
         )
-        return {"due": due}
+        return {"due": due, "interval_days": delay // 86400}
 
 
 @router.put("/cards/{card_id}")

@@ -1,10 +1,12 @@
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
+from threading import Lock
 from typing import Annotated, Literal
 from uuid import uuid4
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, HTTPException, Response, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
@@ -27,11 +29,13 @@ from app.document_service import (
     create_document,
     document_preview,
     get_document,
+    list_documents,
     remove_document,
 )
 from app.rag_service import (
     RagServiceError,
     answer_document_question,
+    get_document_index,
     index_document,
     remove_document_index,
 )
@@ -63,6 +67,8 @@ app.include_router(knowledge_router)
 app.include_router(study_router)
 frontend_directory = Path(__file__).resolve().parent.parent / "frontend"
 quiz_store = {}
+quiz_lock = Lock()
+MAX_QUIZ_SESSIONS = 50
 
 AI_REQUEST_PATHS = {
     "/api/chat", "/api/explain", "/api/quiz/generate", "/api/study-plan",
@@ -116,7 +122,7 @@ class QuizGenerateRequest(BaseModel):
 
 class QuizSubmitRequest(BaseModel):
     quiz_id: str
-    answers: list[int] = Field(min_length=5, max_length=5)
+    answers: list[int] = Field(min_length=1, max_length=5)
 
     @field_validator("answers")
     @classmethod
@@ -243,38 +249,65 @@ def generate_quiz_endpoint(quiz_request: QuizGenerateRequest):
     except AIServiceError as error:
         raise _ai_http_error(error) from error
 
-    quiz_id = str(uuid4())
-    quiz_store[quiz_id] = quiz
-    questions = [
-        {
-            "id": question.id,
-            "question": question.question,
-            "options": question.options,
-        }
-        for question in quiz.questions
-    ]
+    return store_quiz(topic, quiz_request.difficulty, quiz.questions)
 
-    return {
+
+def store_quiz(topic, difficulty, questions, retry=False):
+    quiz_id = str(uuid4())
+    public_quiz = {
         "quiz_id": quiz_id,
         "topic": topic,
-        "difficulty": quiz_request.difficulty,
-        "questions": questions,
+        "difficulty": difficulty,
+        "retry": retry,
+        "questions": [
+            question.model_dump(include={"id", "question", "options"})
+            for question in questions
+        ],
     }
+    with quiz_lock:
+        if len(quiz_store) >= MAX_QUIZ_SESSIONS:
+            quiz_store.pop(next(iter(quiz_store)))
+        quiz_store[quiz_id] = (public_quiz, questions)
+    return public_quiz
+
+
+@app.get("/api/quiz/{quiz_id}")
+def resume_quiz(quiz_id: str, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    with quiz_lock:
+        session = quiz_store.get(quiz_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="quiz_not_found")
+    return session[0]
+
+
+@app.delete("/api/quiz/{quiz_id}")
+def discard_quiz(quiz_id: str):
+    with quiz_lock:
+        quiz_store.pop(quiz_id, None)
+    return {"discarded": True}
 
 
 @app.post("/api/quiz/submit")
 def submit_quiz(quiz_request: QuizSubmitRequest):
-    quiz = quiz_store.pop(quiz_request.quiz_id, None)
-    if quiz is None:
-        raise HTTPException(status_code=404, detail="quiz_not_found")
-
+    with quiz_lock:
+        session = quiz_store.get(quiz_request.quiz_id)
+        if not session:
+            raise HTTPException(status_code=404, detail="quiz_not_found")
+        public, questions = session
+        if len(quiz_request.answers) != len(questions):
+            raise HTTPException(status_code=422, detail="quiz_incomplete")
+        del quiz_store[quiz_request.quiz_id]
+    missed = []
     results = []
     score = 0
 
-    for question, user_answer in zip(quiz.questions, quiz_request.answers):
+    for question, user_answer in zip(questions, quiz_request.answers):
         is_correct = user_answer == question.correct_index
         if is_correct:
             score += 1
+        else:
+            missed.append(question)
 
         results.append(
             {
@@ -286,7 +319,11 @@ def submit_quiz(quiz_request: QuizSubmitRequest):
             }
         )
 
-    return {"score": score, "total": len(quiz.questions), "results": results}
+    retry_id = None
+    if missed:
+        retry = store_quiz(public["topic"], public["difficulty"], missed, retry=True)
+        retry_id = retry["quiz_id"]
+    return {"score": score, "total": len(questions), "results": results, "retry_id": retry_id}
 
 
 @app.post("/api/study-plan")
@@ -309,6 +346,20 @@ def create_study_plan(study_plan_request: StudyPlanRequest):
     return study_plan.model_dump()
 
 
+@app.get("/api/documents")
+def current_documents(response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    items = []
+    pending = 0
+    for document in list_documents():
+        index = get_document_index(document.document_id)
+        if index is None:
+            pending += 1
+            continue
+        items.append({**document_preview(document), "rag_ready": True, "chunk_count": len(index.chunks)})
+    return {"items": items, "pending": pending}
+
+
 @app.post("/api/documents/upload")
 async def upload_document(
     file: Annotated[UploadFile, File(description="A PDF, TXT, or Markdown file")],
@@ -327,6 +378,11 @@ async def upload_document(
     finally:
         await file.close()
 
+    # PDF parsing and local embedding calls must not block unrelated requests.
+    return await run_in_threadpool(prepare_document, filename, content_type, file_bytes)
+
+
+def prepare_document(filename, content_type, file_bytes):
     try:
         document = create_document(filename, content_type, file_bytes)
     except DocumentServiceError as error:
@@ -334,13 +390,15 @@ async def upload_document(
 
     try:
         chunk_count = index_document(document)
-    except RagServiceError as error:
+    except Exception as error:
         remove_document_index(document.document_id)
         try:
             remove_document(document.document_id)
         except DocumentServiceError:
             logger.error("Unable to clean up a document after indexing failed.")
-        raise _rag_http_error(error) from error
+        if isinstance(error, RagServiceError):
+            raise _rag_http_error(error) from error
+        raise
 
     response = document_preview(document)
     response.update({"rag_ready": True, "chunk_count": chunk_count})
