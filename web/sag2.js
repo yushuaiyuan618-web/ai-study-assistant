@@ -128,7 +128,11 @@ const sag2 = (() => {
             ranked = pool.map((hit, i) => ({...hit, grade: grades[i]})).filter(hit => hit.grade > 0)
                 .sort((a, b) => b.grade - a.grade || b.score - a.score);
             for (const hit of pool) seen.add(hit.row.id);
-            if (hop === 2 || seen.size === index.rows.length || (grades.includes(3) && !grades.includes(2))) break;
+            if (hop === 2 || seen.size === index.rows.length) break;
+            // A high score on a single clue can hide a second note linked by an exact ID.
+            const linked = !hop && ranked.length === 1 && [...ranked[0].row.counts.keys()].some(word =>
+                !original.has(word) && index.frequency(word) === 2 && /[a-z].*\d/i.test(word));
+            if (grades.includes(3) && !grades.includes(2) && !linked) break;
             let seeds = ranked.filter(hit => !expanded.has(hit.row.id)).slice(0, 2);
             if (!hop && !ranked.length) seeds = initial.slice(0, 2).map(hit => ({...hit, grade: 1}));
             if (!seeds.length) break;

@@ -1,13 +1,14 @@
-// Models can be cached by the browser. Passages and their vectors stay in the tab.
+// Keep separate tab caches for the quantized local and hosted encoders.
 const deepRetrieval = (() => {
     const url = "https://huggingface.co/smarttasks/bge-m3-GGUF/resolve/7d4d760abf2b6b40143aa5b1467d89f9488d90d3/bge-m3-Q4_K_M.gguf";
     const vectors = new Map();
+    const hostedVectors = new Map();
     const toggle = byId("deepSearch");
     const status = byId("deepStatus");
     let encoder;
     let sqlite;
 
-    toggle.checked = readTabValue("studyWeb.deep") === true;
+    toggle.checked = readTabValue("studyWeb.deep") ?? !webAI.onDevice;
     toggle.onchange = () => {
         saveTabValue("studyWeb.deep", toggle.checked);
         status.hidden = true;
@@ -48,7 +49,41 @@ const deepRetrieval = (() => {
         return Float32Array.from(values, value => value / norm);
     }
 
+    async function hostedSimilarities(chunks, question, signal) {
+        const pending = [{text: question.slice(0, 560)}];
+        const entries = chunks.map(chunk => {
+            const {document_id: id, chunk_index: key} = chunk;
+            if (!hostedVectors.has(id)) hostedVectors.set(id, new Map());
+            const cache = hostedVectors.get(id);
+            if (!cache.has(key)) pending.push({text: chunk.snippet, cache, key});
+            return {cache, key};
+        });
+        let query;
+        // Limit long passages per CPU job while grouping many short notes together.
+        for (let start = 0; start < pending.length;) {
+            const batch = [];
+            let length = 0;
+            while (start < pending.length && batch.length < 64 && length < 8000) {
+                const entry = pending[start++];
+                batch.push(entry);
+                length += entry.text.length;
+            }
+            status.textContent = studyText("hostedIndex") + " · " + start + " / " + pending.length;
+            const rows = await hostedAI.embed(batch.map(item => item.text), signal);
+            signal.throwIfAborted();
+            for (const [i, item] of batch.entries()) {
+                if (!item.cache) query = rows[i];
+                else item.cache.set(item.key, rows[i]);
+            }
+        }
+        return entries.map(({cache, key}) => {
+            const vector = cache.get(key);
+            return query.reduce((sum, x, i) => sum + x * vector[i], 0);
+        });
+    }
+
     async function similarities(chunks, question, signal) {
+        if (webAI.hosted) return hostedSimilarities(chunks, question, signal);
         const engine = await loadEncoder(signal);
         status.textContent = studyText("deepQuery");
         const query = await embed(engine, question.slice(0, 560), signal);
@@ -130,7 +165,7 @@ const deepRetrieval = (() => {
 
     async function search(chunks, question, generate, signal) {
         status.hidden = false;
-        status.textContent = studyText("deepLoading");
+        status.textContent = studyText(webAI.hosted ? "hostedIndex" : "deepLoading");
         let db;
         try {
             const scores = await similarities(chunks, question, signal);
@@ -141,23 +176,26 @@ const deepRetrieval = (() => {
             const result = await sag2.retrieve(index, question, async (pool, hop, expanded) => {
                 try {
                     return await judgePool(generate, question, pool, hop, expanded);
-                } catch {
+                } catch (error) {
                     signal.throwIfAborted();
+                    if (webAI.hosted && error.message !== "aiFormat") throw error;
                     return null;
                 }
             });
             signal.throwIfAborted();
             status.textContent = studyText(result.partial ? "deepPartial" : "deepResult", chunks.length);
             return result.sources;
-        } catch {
+        } catch (error) {
             status.hidden = true;
             signal.throwIfAborted();
+            if (["hostedQuota", "hostedBusy"].includes(error.message)) throw error;
             throw new Error("deepFailure");
         } finally { db?.close(); }
     }
 
     function remove(id) {
         vectors.delete(id);
+        hostedVectors.delete(id);
         status.hidden = true;
     }
 

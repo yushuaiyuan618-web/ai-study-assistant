@@ -2,7 +2,7 @@
     <a href="../" data-i18n="portfolio"></a>
     <span id="webProgress" role="status"></span>
     <button type="button" id="stopAI" class="text-link" data-i18n="stopAI" hidden></button>
-    <button type="button" id="engineButton" aria-haspopup="dialog"><i></i><span data-i18n="chooseAI"></span></button>
+    <button type="button" id="engineButton" aria-haspopup="dialog"><i></i><span data-i18n="tryCloud"></span></button>
 </div>
 <p class="muted" role="alert" id="temporary" data-i18n="temporary" hidden></p>
 <dialog id="engineDialog" aria-labelledby="engineTitle">
@@ -12,9 +12,14 @@
     </header>
     <p class="muted" data-i18n="aiHint"></p>
     <section>
+        <strong data-i18n="hostedTitle"></strong>
+        <p class="muted" data-i18n="hostedInfo"></p>
+        <button type="button" class="primary" id="useHosted" data-i18n="hostedStart"></button>
+    </section>
+    <section>
         <strong data-i18n="deviceTitle"></strong>
         <p class="muted" data-i18n="deviceInfo"></p>
-        <button type="button" class="primary" id="useDevice" data-i18n="deviceStart"></button>
+        <button type="button" class="secondary" id="useDevice" data-i18n="deviceStart"></button>
     </section>
     <section>
         <strong data-i18n="cloudTitle"></strong>

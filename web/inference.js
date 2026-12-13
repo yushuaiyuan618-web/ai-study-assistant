@@ -5,19 +5,22 @@ const webAI = (() => {
     const button = byId("engineButton");
     const cloud = byId("useCloud");
     const progress = byId("webProgress");
-    let selected = readTabValue("studyWeb.engine") === "device" ? "device" : "";
+    const saved = readTabValue("studyWeb.engine");
+    let selected = ["device", "hosted"].includes(saved) ? saved : "";
     let choose;
     let engine;
     let active;
     let connecting = false;
+    let lastModel = "";
 
     function showMode() {
         const label = button.querySelector("span");
-        label.dataset.i18n = selected ? selected + "Active" : "chooseAI";
+        label.dataset.i18n = selected ? selected + "Active" : "tryCloud";
+        if (selected === "hosted" && lastModel) label.dataset.i18n = lastModel;
         label.textContent = studyText(label.dataset.i18n);
         button.classList.toggle("selected", !!selected);
         const provider = byId("deepProvider");
-        provider.dataset.i18n = selected === "cloud" ? "deepCloud" : "deepDevice";
+        provider.dataset.i18n = {cloud: "deepCloud", device: "deepDevice", hosted: "deepHosted"}[selected] || "deepChoose";
         provider.textContent = studyText(provider.dataset.i18n);
     }
 
@@ -28,7 +31,7 @@ const webAI = (() => {
 
     function select(mode) {
         selected = mode;
-        saveTabValue("studyWeb.engine", mode === "device" ? mode : null);
+        saveTabValue("studyWeb.engine", mode === "cloud" ? null : mode);
         showMode();
         dialog.close();
     }
@@ -39,6 +42,7 @@ const webAI = (() => {
     };
     button.onclick = options;
     byId("closeEngine").onclick = () => dialog.close();
+    byId("useHosted").onclick = () => select("hosted");
     byId("useDevice").onclick = () => select("device");
     byId("stopAI").onclick = () => active?.abort();
     cloud.onclick = async () => {
@@ -93,6 +97,13 @@ const webAI = (() => {
     }
 
     async function complete(signal, messages, schema, maxTokens = 650, step = "", judge = false) {
+        if (selected === "hosted") {
+            return hostedAI.generate(messages, schema, maxTokens, signal, judge, cpu => {
+                progress.textContent = studyText(cpu ? "cpuWorking" : "hostedWorking") + " " + step;
+                lastModel = cpu ? "cpuActive" : "gpuActive";
+                showMode();
+            });
+        }
         const local = (judge || selected === "device") && await loadEngine(signal);
         signal.throwIfAborted();
         progress.textContent = studyText("aiWorking") + " " + step;
@@ -123,9 +134,8 @@ const webAI = (() => {
         try { return JSON.parse(text); } catch { throw new Error("aiFormat"); }
     }
 
-    async function run(action, deep = false) {
+    async function run(action) {
         if (active || choose) throw new Error("aiBusy");
-        if (deep && !selected) select("device");
         if (!selected) {
             options();
             await new Promise(resolve => { choose = resolve; });
@@ -139,7 +149,7 @@ const webAI = (() => {
             return await action(complete.bind(null, request.signal), request.signal);
         } catch (error) {
             if (request.signal.aborted) throw new Error("aiCancelled");
-            if (["aiFormat", "stale", "document_not_found", "deepFailure"].includes(error.message)) throw error;
+            if (["aiFormat", "stale", "document_not_found", "deepFailure", "hostedBusy", "hostedQuota"].includes(error.message)) throw error;
             if (selected === "cloud") {
                 selected = "";
                 showMode();
@@ -155,7 +165,7 @@ const webAI = (() => {
 
     window.addEventListener("DOMContentLoaded", () => {
         showMode();
-        for (const key of ["aiBusy", "engineFailed", "aiFormat", "aiCancelled", "deepFailure"]) errorTranslationKeyByCode[key] = key;
+        for (const key of ["aiBusy", "engineFailed", "aiFormat", "aiCancelled", "deepFailure", "hostedBusy", "hostedQuota"]) errorTranslationKeyByCode[key] = key;
     });
-    return {run, get onDevice() { return selected === "device"; }};
+    return {run, get onDevice() { return selected === "device"; }, get hosted() { return selected === "hosted"; }};
 })();

@@ -4,14 +4,15 @@ AI Study Assistant is a bilingual learning app with a tutor, quizzes, study plan
 
 [打开网页版 · Try the web edition](https://yushuaiyuan618-web.github.io/personal-portfolio/study/) · [个人作品集 · Portfolio](https://yushuaiyuan618-web.github.io/personal-portfolio/) · [Run the full app locally](#quick-start)
 
-**网页版已开放 AI 功能**。从个人作品集进入后可以直接提问。第一次使用时选择「浏览器 AI」或「云端 AI」。无需安装 Ollama。两种模式都能使用问答、讲解、测验、计划、资料问答和复习点评，学习记录与本机版分开保存。
+**网页版支持免费云端 AI**。首次提问时选「使用免费云端」，无需登录、安装 Ollama 或下载模型。问答、讲解、测验、学习计划、资料问答和复习点评都可使用。
 
-- **资料深度检索** 在「学习资料」上传并勾选文件，打开「深度检索」再提问。浏览器本机模式免费、免登录、无需安装 Ollama。首次需从 Hugging Face 加载约 835 MB 模型（BGE-M3 约 438 MB、Qwen3 约 397 MB），推荐电脑和 Wi-Fi。默认保留快速关键词检索，避免自动下载。
-- **浏览器 AI** 免登录，首次从 Hugging Face 下载约 397 MB 的 Qwen3 0.6B 模型。建议使用新版桌面浏览器和 Wi-Fi。回答速度和缓存取决于设备、网络及浏览器支持。小模型可能答错或生成质量不稳定的题目。
-- **云端 AI** 需要登录 Puter。发送的内容包括当前问题以及相关对话、卡片或资料片段。消耗访客自己的额度或余额，使用前请阅读 [Puter 计费说明](https://docs.puter.com/user-pays-model/)。请勿提交敏感信息。
-- **存储** 由浏览器管理。共用设备上的同一浏览器配置可能显示之前的记录，清除网站数据会丢失进度。网页版资料检索、知识地图和 PDF 导出与桌面版有差异，详见 [部署说明](docs/DEPLOYMENT.md)。
+- **免费云端** 使用 [Hugging Face Space](https://huggingface.co/spaces/yushuaiyuan618/ai-study-assistant-rag) 上的 Qwen3 4B。GPU 额度用完后，由同一空间的 Qwen3 1.7B 在 CPU 上回答。共享服务可能排队、休眠或暂时不可用。小模型可能答错，请核对原文。
+- **资料深度检索** 在「学习资料」添加并勾选文件后提问。云端 BGE-M3 与浏览器内的 SQLite BM25 和 SAG2 多跳检索协作，云端 Qwen3 1.7B 评分。可以关闭深度检索，改用快速关键词模式。
+- **隐私** 云端会收到提问、相关对话、卡片或资料片段。开启深度检索时，所选文件的全部提取文本会分批发送到 Hugging Face。请勿发送敏感内容。学习记录保存在浏览器，删除文件不会删除已存入日志的摘录。详见[部署说明](docs/DEPLOYMENT.md)。
+- **其他选择** 本机浏览器模式保留数据在设备上，首次下载约 397 MB，深度检索另需 438 MB。可选的 [Puter](https://docs.puter.com/user-pays-model/) 使用访客自己的账号和余额，深度检索仍需本机模型。网页不会自动切换到这两个选项。
 
-The web edition offers on-device [Qwen3 0.6B](https://huggingface.co/unsloth/Qwen3-0.6B-GGUF) through [wllama](https://github.com/ngxson/wllama) with a first-use download of about 397 MB. Optional [Puter cloud AI](https://docs.puter.com/user-pays-model/) uses the visitor’s account and quota. Choose it only if you agree to send your prompts and relevant context to the provider.
+Choose **Use free cloud AI** to use Qwen3 and hybrid retrieval without a login or model downloads. Deep search sends extracted text from all selected materials to Hugging Face for embedding. Use on-device AI for private materials. Shared cloud capacity is limited.
+
 
 ![Study Home showing a binary search plan and five cards due for review](docs/study-home.png)
 
@@ -108,7 +109,7 @@ The local edition pairs normalized BGE-M3 vectors with SQLite FTS5. Exact identi
 
 The source list preserves the passage numbers given to the answer model. A badge identifies the search round and the term that connected a later passage. Check the original text when accuracy matters. Uploaded documents and both search indexes are temporary. The learning journal can retain excerpts from saved answers.
 
-Run `python tests/run_retrieval_live.py` with Ollama running for a five-question synthetic check. See the [retrieval design](docs/ARCHITECTURE.md#rag-pipeline) for model settings, failure modes and differences from upstream. The [browser edition](docs/DEPLOYMENT.md) keeps quick keyword search as the default. Turn on **Deep search** in Materials for quantized BGE-M3, SQLite FTS5 BM25 and SAG2 with local Qwen evidence scoring. Both models together require approximately 835 MB on first use.
+Run `python tests/run_retrieval_live.py` with Ollama running for a five-question synthetic check. See the [retrieval design](docs/ARCHITECTURE.md#rag-pipeline) for model settings, failure modes and differences from upstream. The [browser edition](docs/DEPLOYMENT.md) supports hosted and on-device BGE-M3, SQLite FTS5 BM25 and SAG2 with Qwen evidence scoring.
 
 ## Technology Stack
 

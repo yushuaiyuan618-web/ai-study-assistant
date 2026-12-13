@@ -162,7 +162,7 @@ async function answerMaterials(body) {
             const sources = await deepRetrieval.search(chunks, body.question, generate, signal);
             signal.throwIfAborted();
             return respondFromMaterials(body, sources, generate, true);
-        }, true);
+        });
     } finally {
         if (typeof deepRetrieval !== "undefined") deepRetrieval.toggle.disabled = false;
     }

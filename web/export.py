@@ -7,7 +7,7 @@ from shutil import copyfile, copytree
 WEB = Path(__file__).resolve().parent
 FRONTEND = WEB.parent / "frontend"
 OUTPUT = WEB.parent / "tmp" / "study"
-MODULES = ["browser", "model-cache", "inference", "lessons", "materials", "sag2", "retrieval", "records", "requests"]
+MODULES = ["browser", "model-cache", "hosted", "inference", "lessons", "materials", "sag2", "retrieval", "records", "requests"]
 
 
 def build():
@@ -15,6 +15,9 @@ def build():
     page = (FRONTEND / "index.html").read_text(encoding="utf-8")
     controls = (WEB / "page.html").read_text(encoding="utf-8")
     search = (WEB / "search.html").read_text(encoding="utf-8")
+    empty = '<section class="document-list-section"'
+    sample = '<button type="button" class="text-link" id="sampleNotes" data-i18n="sampleNotes"></button>'
+    page = page.replace(empty, sample + "\n                    " + empty)
     page = page.replace('<form class="document-ask-form"', search + '<form class="document-ask-form"')
     scripts = "".join(f'<script src="{name}.js"></script>\n    ' for name in MODULES)
     page = page.replace("</head>", '    <link rel="stylesheet" href="browser.css">\n</head>')

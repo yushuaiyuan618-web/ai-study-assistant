@@ -32,6 +32,21 @@ function app() {
 }
 
 async function run() {
+    const demo = app();
+    const nodes = {};
+    const byId = id => nodes[id] ??= {focus() {}};
+    Object.assign(demo, {
+        byId, File, FormData, currentLanguage: "zh", studyLabels: {}, window: {addEventListener() {}},
+        isUploadingDocument: false, isAskingDocuments: false, syncDocuments: async () => {}
+    });
+    vm.runInContext(fs.readFileSync("web/browser.js", "utf8"), demo);
+    const sample = byId("sampleNotes");
+    await sample.onclick({currentTarget: sample});
+    await sample.onclick({currentTarget: sample});
+    assert.equal((await demo.call("documents")).items.length, 2);
+    assert.match(byId("documentQuestion").value, /蓝色小车/);
+    assert.equal(sample.disabled, false);
+
     const a = app();
     const b = app();
     a.generate = () => "A **binary search** halves the search interval.";

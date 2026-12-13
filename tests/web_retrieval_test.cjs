@@ -37,6 +37,9 @@ async function retrieval() {
     assert.deepEqual(Array.from(result.sources, s => s.bridge), ["", "LX-810", "孔星云"]);
     assert.deepEqual(Array.from(result.sources, s => s.parent), [undefined, 1, 2]);
     assert.equal(result.partial, false);
+    const linked = fixture(["Orchid research is LX-810.", "LX-810 is led by Mei Lin."]);
+    const chain = await retrieve(linked, "Who leads Orchid research?", (_, hop) => hop ? [2, 3] : [3]);
+    assert.deepEqual(Array.from(chain.sources, item => item.hop), [0, 1]);
     const mixed = fixture(["Photosynthesis stores energy.", "植物生长", "Unrelated"], [0.71, 0.1, 0.2]);
     const both = await retrieve(mixed, "植物", () => [3, 2]);
     assert.equal(both.sources.length, 2);
