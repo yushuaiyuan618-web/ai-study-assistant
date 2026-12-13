@@ -60,14 +60,6 @@ def embed(raw):
     return json.dumps([[round(x, 6) for x in v] for v in vectors], allow_nan=False, separators=(",", ":"))
 
 
-def duration(raw):
-    try:
-        limit = parse_payload(raw).get("max_tokens", 650)
-        return min(75, max(12, 8 + int(limit) // 25))
-    except (TypeError, ValueError):
-        return 12
-
-
 def conversation(raw):
     data = parse_payload(raw)
     messages = data.get("messages")
@@ -88,15 +80,42 @@ def conversation(raw):
     return clean, limit
 
 
+def output_grammar(data):
+    # Compile only bounded schemas defined here, never arbitrary client grammars.
+    def record(**fields):
+        return {"type": "object", "properties": fields, "required": list(fields), "additionalProperties": False}
+
+    def array(item, count):
+        return {"type": "array", "items": item, "minItems": count, "maxItems": count}
+
+    kind = data.get("format")
+    text = {"type": "string", "minLength": 1}
+    if kind == "quiz":
+        item = record(question=text, answer=text, wrong=array(text, 3), explanation=text)
+        schema = record(questions=array(item, 5))
+    elif kind in ("week", "month"):
+        unit = record(focus=text, exercise=text)
+        schema = record(overview=text, units=array(unit, 7 if kind == "week" else 10))
+    elif kind == "scores":
+        count = data.get("count")
+        if type(count) is not int or not 1 <= count <= 12:
+            raise ValueError("Invalid passage count")
+        score = {"type": "integer", "enum": [0, 1, 2, 3]}
+        schema = record(**{f"p{i}": score for i in range(count)})
+    else:
+        return None
+    return LlamaGrammar.from_json_schema(json.dumps(schema), verbose=False)
+
+
 def generate_cpu(raw):
     clean, limit = conversation(raw)
     prompt = "".join(
         f"<|im_start|>{m['role']}\n{m['content']}<|im_end|>\n" for m in clean
     ) + "<|im_start|>assistant\n<think>\n\n</think>\n\n"
-    grammar = LlamaGrammar.from_json_schema('{"type":"object"}', verbose=False) if parse_payload(raw).get("json") else None
+    grammar = output_grammar(parse_payload(raw))
     try:
         result = cpu_model.create_completion(
-            prompt, max_tokens=limit, temperature=0.1, grammar=grammar,
+            prompt, max_tokens=limit, temperature=0, grammar=grammar,
             stop=["<|im_end|>", "<|endoftext|>"],
         )
         return result["choices"][0]["text"].strip()
@@ -104,7 +123,7 @@ def generate_cpu(raw):
         cpu_model.reset()
 
 
-@spaces.GPU(duration=duration)
+@spaces.GPU(duration=55)
 def generate(raw):
     clean, limit = conversation(raw)
     prompt = chat_tokenizer.apply_chat_template(clean, tokenize=False, add_generation_prompt=True)
